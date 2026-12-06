@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { CalendarCheck, Ellipsis } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
+import { MoreIcon } from '../lib/icons';
 import { BottomTabBar } from './bottom-tab-bar';
 
 test('marks the tab of the current page and its sub-pages with aria-current', () => {
@@ -27,7 +28,7 @@ test('speaks the badge count in the tab name and runs a button tab', () => {
       <BottomTabBar
         items={[
           { key: 'reviews', label: 'Reviews', icon: CalendarCheck, to: '/reviews', badge: 3 },
-          { key: 'more', label: 'More', icon: Ellipsis, onClick },
+          { key: 'more', label: 'More', icon: MoreIcon, onClick },
         ]}
       />
     </MemoryRouter>,
