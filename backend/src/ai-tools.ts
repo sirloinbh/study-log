@@ -71,6 +71,23 @@ const listInput = z.object({
   limit: z.int().min(1).max(100).default(20),
 });
 
+// The read tools that find the ids the append tools need (#687). At most 50 rows, newest first.
+const findProblemsInput = z.object({
+  site: z.enum(['baekjoon', 'leetcode', 'other']).optional(),
+  number: z.string().trim().min(1).max(100).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
+  limit: z.int().min(1).max(50).default(10),
+});
+
+const findAttemptsInput = z.object({
+  textbook: z.string().trim().min(1).max(200).optional(),
+  exerciseNumber: z.string().trim().min(1).max(20).optional(),
+  limit: z.int().min(1).max(50).default(10),
+});
+
+// Escapes LIKE wildcards so a title such as "100%" matches itself.
+const like = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
 export const tools = [
   defineTool({
     name: 'today_summary',
@@ -97,6 +114,55 @@ export const tools = [
     }),
   }),
   defineTool({
+    name: 'find_coding_problems',
+    description:
+      'Find algorithm problems on the Algorithms page, newest first (at most 50, default 10). Filter by site (baekjoon, leetcode, other), by the problem number or key (exact, for example 1000 on Baekjoon), and by part of the title. Returns the problem id, site, number, title and memo. Use it to get the problem id for append_coding_problem_memo.',
+    input: findProblemsInput,
+    access: 'read',
+    action: 'read',
+    entity: 'coding_problem',
+    run: async (input, { db }: { db: Db }) => {
+      const { rows } = await db.query(
+        `SELECT id, site, problem_key AS number, title, memo FROM coding_problems
+         WHERE ($1::text IS NULL OR site = $1) AND ($2::text IS NULL OR problem_key = $2)
+           AND ($3::text IS NULL OR title ILIKE $3)
+         ORDER BY updated_at DESC, id DESC LIMIT $4`,
+        [
+          input.site ?? null,
+          input.number ?? null,
+          input.title ? like(input.title) : null,
+          input.limit,
+        ],
+      );
+      return {
+        result: rows.map((row) => ({ ...row, id: Number(row.id) })),
+      };
+    },
+  }),
+  defineTool({
+    name: 'find_exercise_attempts',
+    description:
+      'Find recorded attempts at textbook exercises, newest first (at most 50, default 10). Filter by part of the textbook title and by the exercise number as typed in the app. Returns the attempt id, textbook, chapter, exercise number, date, result and note. Use it to get the attempt id for append_exercise_attempt_note.',
+    input: findAttemptsInput,
+    access: 'read',
+    action: 'read',
+    entity: 'exercise_attempt',
+    run: async (input, { db }: { db: Db }) => {
+      const { rows } = await db.query(
+        `SELECT a.id, t.title AS textbook, c.title AS chapter, e.number AS "exerciseNumber",
+                to_char(a.attempt_date, 'YYYY-MM-DD') AS date, a.result, a.note
+         FROM exercise_attempts a
+         JOIN exercises e ON e.id = a.exercise_id
+         JOIN textbooks t ON t.id = e.textbook_id
+         JOIN textbook_contents c ON c.id = e.content_id
+         WHERE ($1::text IS NULL OR t.title ILIKE $1) AND ($2::text IS NULL OR e.number = $2)
+         ORDER BY a.attempt_date DESC, a.id DESC LIMIT $3`,
+        [input.textbook ? like(input.textbook) : null, input.exerciseNumber ?? null, input.limit],
+      );
+      return { result: rows.map((row) => ({ ...row, id: Number(row.id) })) };
+    },
+  }),
+  defineTool({
     name: 'append_study_log_memo',
     description:
       'Append text (an explanation or answer worth keeping) to the end of one study log memo, after a blank line. It never overwrites the memo, and it is refused if the memo would pass 50,000 characters. Find the study log id with list_study_logs first. Ask the user before saving.',
@@ -120,7 +186,7 @@ export const tools = [
   defineTool({
     name: 'append_exercise_attempt_note',
     description:
-      'Append text (a hint, reasoning or worked solution) to the end of the note of one textbook exercise attempt, after a blank line. It never overwrites the note, and it is refused if the note would pass 2,000 characters. The attempt id is the id of a recorded attempt. Ask the user before saving.',
+      'Append text (a hint, reasoning or worked solution) to the end of the note of one textbook exercise attempt, after a blank line. It never overwrites the note, and it is refused if the note would pass 2,000 characters. Find the attempt id with find_exercise_attempts first. Ask the user before saving.',
     input: appendAttemptNoteInput,
     access: 'write',
     action: 'update',
@@ -141,7 +207,7 @@ export const tools = [
   defineTool({
     name: 'append_coding_problem_memo',
     description:
-      'Append text (an explanation, approach or worked solution, in Markdown) to the end of the memo of one algorithm problem, after a blank line. It never overwrites the memo, and it is refused if the memo would pass 50,000 characters. The problem id is the id of a problem on the Algorithms page. Ask the user before saving.',
+      'Append text (an explanation, approach or worked solution, in Markdown) to the end of the memo of one algorithm problem, after a blank line. It never overwrites the memo, and it is refused if the memo would pass 50,000 characters. Find the problem id with find_coding_problems first (for example site baekjoon, number 1000). Ask the user before saving.',
     input: appendCodingMemoInput,
     access: 'write',
     action: 'update',
