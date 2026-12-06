@@ -37,7 +37,7 @@ export function groupReviews(reviews: Review[], today: string): ReviewGroup[] {
   ];
   for (const review of reviews) {
     const index = review.dueDate < today ? 0 : review.dueDate === today ? 1 : 2;
-    groups[index].items.push(review);
+    groups[index]?.items.push(review);
   }
   return groups;
 }

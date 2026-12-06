@@ -59,9 +59,9 @@ test('read problems are checked, edited and saved together with their answers', 
   fireEvent.click(screen.getByRole('button', { name: 'Read file' }));
   expect(await screen.findByText('Found 3. Check them before saving')).toBeInTheDocument();
   const [request] = sent;
-  expect(request.path).toBe(`${url}/extract`);
-  expect(request.form?.get('kind')).toBe('problems');
-  expect((request.form?.get('file') as File).name).toBe('page.pdf');
+  expect(request!.path).toBe(`${url}/extract`);
+  expect(request!.form?.get('kind')).toBe('problems');
+  expect((request!.form?.get('file') as File).name).toBe('page.pdf');
 
   // Leave out the third, and fix the second one's text.
   const third = screen.getByRole('group', { name: 'Problem #3' });
@@ -95,7 +95,7 @@ test('answers go to the problem with the same number, and can be moved or left o
   fireEvent.click(screen.getByLabelText('Answers only, for problems already in this section'));
   fireEvent.click(screen.getByRole('button', { name: 'Read file' }));
   expect(await screen.findByText('Found 3. Check them before saving')).toBeInTheDocument();
-  expect(sent[0].form?.get('kind')).toBe('answers');
+  expect(sent[0]!.form?.get('kind')).toBe('answers');
 
   const target = (name: string) =>
     within(screen.getByRole('group', { name })).getByLabelText('Save to');

@@ -19,7 +19,7 @@ function fakeAuth() {
     authUrl: 'http://shared-auth-api:3110',
     fetch: async (_url, init) => {
       checks++;
-      const cookie = (init?.headers as Record<string, string> | undefined)?.cookie ?? '';
+      const cookie = (init?.['headers'] as Record<string, string> | undefined)?.['cookie'] ?? '';
       const ok = cookie.includes('sirloinbh.session_token=good');
       return { ok: true, status: 200, json: async () => (ok ? { user } : null) };
     },

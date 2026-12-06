@@ -43,10 +43,12 @@ export function makeState(key: Buffer, now = Date.now()) {
 
 export function checkState(state: string, key: Buffer, now = Date.now()) {
   const parts = state.split('.');
-  if (parts.length !== 3) return false;
-  const payload = `${parts[0]}.${parts[1]}`;
+  const [expires, nonce, signature] = parts;
+  if (parts.length !== 3 || expires === undefined || nonce === undefined || signature === undefined)
+    return false;
+  const payload = `${expires}.${nonce}`;
   const expected = Buffer.from(sign(payload, key));
-  const given = Buffer.from(parts[2]);
+  const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
-  return Number(parts[0]) > now;
+  return Number(expires) > now;
 }

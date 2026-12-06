@@ -46,8 +46,8 @@ export function scheduleRoutes(pool: Pool, today: () => string, fetcher: Holiday
       date: string,
     ) => Promise<Reply | void>,
   ) => {
-    const scheduleId = parseId(req.params.id, 'schedule');
-    const itemId = parseId(req.params.itemId, 'schedule item');
+    const scheduleId = parseId(req.params['id'], 'schedule');
+    const itemId = parseId(req.params['itemId'], 'schedule item');
     const date = today();
     const reply = await inTransaction<Reply>(
       pool,

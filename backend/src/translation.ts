@@ -9,9 +9,9 @@ export type TranslationSource = {
   body: string;
   answer: string | null;
   // Aborts the call when the request that asked for it is gone (#337).
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   // Written to the usage log line (#245) when the caller has it.
-  requestId?: string;
+  requestId?: string | undefined;
 };
 export type Translated = { body: string; answer: string | null; model: string };
 export type Translator = (source: TranslationSource) => Promise<Translated>;

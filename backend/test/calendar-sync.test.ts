@@ -24,7 +24,7 @@ test('a token is stored encrypted, read back with the key, and refused with anot
   assert.equal(decryptToken(stored, key), '1//refresh-token');
   assert.throws(() => decryptToken(stored, randomBytes(32)));
   const raw = Buffer.from(stored, 'base64');
-  raw[raw.length - 1] ^= 1;
+  raw[raw.length - 1]! ^= 1;
   assert.throws(() => decryptToken(raw.toString('base64'), key));
 });
 
@@ -164,7 +164,7 @@ test('the client exchanges a code, refreshes access and makes a calendar with al
   const body = JSON.parse(sent.body!) as { start: object; end: object };
   assert.deepEqual(body.start, { date: '2026-11-30' });
   assert.deepEqual(body.end, { date: '2026-12-01' }, 'the end of an all-day event is the next day');
-  assert.equal((JSON.parse(calls[2].body!) as { timeZone: string }).timeZone, 'Asia/Seoul');
+  assert.equal((JSON.parse(calls[2]!.body!) as { timeZone: string }).timeZone, 'Asia/Seoul');
 });
 
 test('updating or deleting an event that is gone in Google is not a failure', async () => {

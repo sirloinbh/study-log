@@ -87,7 +87,7 @@ test('an unknown period is an English 400 before touching the DB', async () => {
     const { status, data } = await call('/api/stats/finished-contents?period=year');
     assert.equal(status, 400);
     assert.match(
-      String(data.error),
+      String(data['error']),
       /The period must be this week, this month, last 3 months, or all/,
     );
   });
@@ -107,9 +107,9 @@ test('without any finished entry the counts are zero and the period starts today
       const { status, data } = await call('/api/stats/finished-contents?period=all');
       expectResponse(operations, 'GET /api/stats/finished-contents', { status, data });
       assert.equal(status, 200);
-      assert.equal(data.from, '2026-10-23');
+      assert.equal(data['from'], '2026-10-23');
       assert.deepEqual(
-        [data.chapters, data.sections, data.cumulativeChapters, data.days],
+        [data['chapters'], data['sections'], data['cumulativeChapters'], data['days']],
         [0, 0, 0, 1],
       );
     },
@@ -173,7 +173,7 @@ test('pattern dates are checked before touching the DB', async () => {
     ] as const) {
       const { status, data } = await call(`/api/stats/patterns?${query}`);
       assert.equal(status, 400, query);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -192,7 +192,10 @@ test('without dates the pattern covers the last 3 months', async () => {
       const { status, data } = await call('/api/stats/patterns');
       assert.equal(status, 200);
       assert.deepEqual(sent[0], ['2026-07-24', '2026-10-23']);
-      assert.deepEqual([data.from, data.to, data.topHour], ['2026-07-24', '2026-10-23', null]);
+      assert.deepEqual(
+        [data['from'], data['to'], data['topHour']],
+        ['2026-07-24', '2026-10-23', null],
+      );
     },
     { today: () => '2026-10-23' },
   );
@@ -230,7 +233,7 @@ test('the textbook stats read today once and on one snapshot (#269)', async () =
       assert.equal((await call('/api/stats/textbooks')).status, 200);
     },
     {
-      today: () => ['2026-10-23', '2026-10-24'][calls++ % 2],
+      today: () => ['2026-10-23', '2026-10-24'][calls++ % 2]!,
     },
   );
   assert.deepEqual(dates, ['2026-10-23', '2026-10-23']);

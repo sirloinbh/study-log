@@ -79,7 +79,7 @@ test('the job sends once a day at or after 08:00 Asia/Seoul', async () => {
   assert.equal(await runReminder(pool, send, config, morning), 'sent');
   assert.equal(await runReminder(pool, send, config, morning), 'already-sent');
   assert.equal(sent.length, 1);
-  assert.deepEqual([sent[0].to, sent[0].from], [config.to, config.from]);
+  assert.deepEqual([sent[0]!.to, sent[0]!.from], [config.to, config.from]);
 });
 
 test('a day with nothing due sends nothing and is not checked again', async () => {

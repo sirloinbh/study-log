@@ -9,7 +9,7 @@ import { operations } from '../src/openapi.js';
 import { isolatedPool, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const key = randomBytes(32);
 const marker = 'cal366';
 const today = '7003-01-01';
@@ -100,7 +100,7 @@ test(
         // Sign-in: the address carries a state this server signed; the callback checks it.
         const connect = await call('/api/calendar-sync/connect', { method: 'POST' });
         expectResponse(operations, 'POST /api/calendar-sync/connect', connect);
-        const state = new URL(String(connect.data.url)).searchParams.get('state')!;
+        const state = new URL(String(connect.data['url'])).searchParams.get('state')!;
         await call('/api/calendar-sync/callback?code=bad&state=nonsense');
         assert.equal(
           (await pool.query('SELECT 1 FROM calendar_connection')).rowCount,
@@ -111,9 +111,9 @@ test(
         const saved = await pool.query<{ enc: string; calendarId: string }>(
           'SELECT refresh_token_enc AS enc, calendar_id AS "calendarId" FROM calendar_connection',
         );
-        assert.equal(saved.rows[0].calendarId, 'calendar-1');
+        assert.equal(saved.rows[0]!.calendarId, 'calendar-1');
         assert.ok(
-          !saved.rows[0].enc.includes('refresh-1'),
+          !saved.rows[0]!.enc.includes('refresh-1'),
           'the token is not stored as plain text',
         );
 
@@ -128,13 +128,13 @@ test(
             `INSERT INTO schedule_items (schedule_id, item_date, original_date, target_minutes)
            VALUES ($1, '7003-01-05', '7003-01-05', 90), ($1, '7003-01-06', '7003-01-06', 30)
            RETURNING id`,
-            [schedule.rows[0].id],
+            [schedule.rows[0]!.id],
           )
         ).rows;
         await pool.query(
           `INSERT INTO schedule_items (schedule_id, item_date, original_date, target_minutes, completed_on)
          VALUES ($1, '7003-01-07', '7003-01-07', 60, '7003-01-07')`,
-          [schedule.rows[0].id],
+          [schedule.rows[0]!.id],
         );
         const log = await pool.query<{ id: number }>(
           `INSERT INTO study_logs (study_date, start_time, end_time, duration_minutes, memo, status)
@@ -144,7 +144,7 @@ test(
         const review = await pool.query<{ id: number }>(
           `INSERT INTO reviews (study_log_id, round, due_date, original_due_date)
          VALUES ($1, 1, '7003-01-03', '7003-01-03') RETURNING id`,
-          [log.rows[0].id],
+          [log.rows[0]!.id],
         );
 
         const synced = await call('/api/calendar-sync/sync', { method: 'POST' });
@@ -162,10 +162,10 @@ test(
 
         // Moving an item moves its event: the change itself starts the sync.
         await pool.query(`UPDATE schedule_items SET item_date = '7003-01-09' WHERE id = $1`, [
-          a.id,
+          a!.id,
         ]);
         await call('/api/reviews/today/count');
-        await call(`/api/reviews/${review.rows[0].id}/due-date`, {
+        await call(`/api/reviews/${review.rows[0]!.id}/due-date`, {
           method: 'PUT',
           body: { dueDate: '7003-01-04' },
         });
@@ -174,7 +174,7 @@ test(
 
         // Completing an item and deleting a schedule remove events.
         await pool.query(`UPDATE schedule_items SET completed_on = '7003-01-06' WHERE id = $1`, [
-          b.id,
+          b!.id,
         ]);
         await call('/api/calendar-sync/sync', { method: 'POST' });
         assert.deepEqual(
@@ -184,9 +184,9 @@ test(
         const connectedStatus = await call('/api/calendar-sync/status');
         expectResponse(operations, 'GET /api/calendar-sync/status', connectedStatus);
         const status = connectedStatus.data;
-        assert.equal(status.connected, true);
-        assert.equal(status.lastError, null);
-        assert.ok(status.lastSyncedAt);
+        assert.equal(status['connected'], true);
+        assert.equal(status['lastError'], null);
+        assert.ok(status['lastSyncedAt']);
 
         // An exercise I got wrong has a review date (#403): it becomes an event, moves, and goes when
         // the cycle ends. Only the textbook, chapter and number are sent, never the exercise text.
@@ -197,16 +197,16 @@ test(
         const chapter = await pool.query<{ id: number }>(
           `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
            VALUES ($1, NULL, 0, '1', 'Vectors') RETURNING id`,
-          [book.rows[0].id],
+          [book.rows[0]!.id],
         );
         const exercise = await pool.query<{ id: number }>(
           `INSERT INTO exercises (textbook_id, content_id, number, body)
            VALUES ($1, $2, '3', 'private exercise text') RETURNING id`,
-          [book.rows[0].id, chapter.rows[0].id],
+          [book.rows[0]!.id, chapter.rows[0]!.id],
         );
         await pool.query(
           `INSERT INTO exercise_reviews (exercise_id, step, due_date) VALUES ($1, 2, '7003-01-11')`,
-          [exercise.rows[0].id],
+          [exercise.rows[0]!.id],
         );
         await call('/api/calendar-sync/sync', { method: 'POST' });
         assert.deepEqual(
@@ -219,12 +219,12 @@ test(
         assert.ok(![...google.all()].some((event) => event.description.includes('private')));
         await pool.query(
           `UPDATE exercise_reviews SET step = 3, due_date = '7003-01-14' WHERE exercise_id = $1`,
-          [exercise.rows[0].id],
+          [exercise.rows[0]!.id],
         );
         await call('/api/calendar-sync/sync', { method: 'POST' });
         assert.ok(google.mine().some((event) => event.date === '7003-01-14'));
         await pool.query('DELETE FROM exercise_reviews WHERE exercise_id = $1', [
-          exercise.rows[0].id,
+          exercise.rows[0]!.id,
         ]);
         await call('/api/calendar-sync/sync', { method: 'POST' });
         assert.deepEqual(
@@ -262,11 +262,11 @@ test(
       pool,
       async (call) => {
         const status = await call('/api/calendar-sync/status');
-        assert.equal(status.data.configured, false);
+        assert.equal(status.data['configured'], false);
         const connect = await call('/api/calendar-sync/connect', { method: 'POST' });
         expectResponse(operations, 'POST /api/calendar-sync/connect', connect);
         assert.equal(connect.status, 503);
-        assert.match(String(connect.data.error), /not set up/);
+        assert.match(String(connect.data['error']), /not set up/);
       },
       {
         today: () => today,

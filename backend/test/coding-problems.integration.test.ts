@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { codingSummary } from '../src/coding-summary.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Json = Record<string, unknown>;
 
@@ -38,9 +38,9 @@ test(
         },
       });
       assert.equal(made.status, 201);
-      const problem = made.data.problem as Json;
-      assert.equal(problem.url, 'https://www.acmicpc.net/problem/9998');
-      assert.equal((made.data.attempts as unknown[]).length, 1);
+      const problem = made.data['problem'] as Json;
+      assert.equal(problem['url'], 'https://www.acmicpc.net/problem/9998');
+      assert.equal((made.data['attempts'] as unknown[]).length, 1);
 
       const again = await call('/api/coding/problems', {
         method: 'POST',
@@ -49,12 +49,12 @@ test(
       assert.equal(again.status, 409, 'the same site and ID is one problem');
 
       // A second try. An old client's minutes and study log request are ignored (#554).
-      const second = await call(`/api/coding/problems/${problem.id}/attempts`, {
+      const second = await call(`/api/coding/problems/${problem['id']}/attempts`, {
         method: 'POST',
         body: { date: day, result: 'solved', minutes: 45, studyLog: { startTime: '23:30' } },
       });
       assert.equal(second.status, 201);
-      const attempt = second.data.attempt as Json;
+      const attempt = second.data['attempt'] as Json;
       assert.deepEqual(Object.keys(attempt).sort(), [
         'code',
         'date',
@@ -67,36 +67,36 @@ test(
       assert.equal(studyLogsBefore.rowCount, 0, 'no study log is made');
 
       const list = async (query: string) =>
-        ((await call(`/api/coding/problems?${query}`)).data.problems as Json[]).filter(
-          (row) => row.problemKey === '9998',
+        ((await call(`/api/coding/problems?${query}`)).data['problems'] as Json[]).filter(
+          (row) => row['problemKey'] === '9998',
         );
       const [row] = await list('site=baekjoon');
-      assert.equal(row.attemptCount, 2);
-      assert.equal('totalMinutes' in row, false);
-      assert.equal(row.lastResult, 'solved');
+      assert.equal(row!['attemptCount'], 2);
+      assert.equal('totalMinutes' in row!, false);
+      assert.equal(row!['lastResult'], 'solved');
       assert.equal((await list('site=leetcode')).length, 0);
       assert.equal((await list('result=failed')).length, 0, 'the latest attempt decides');
       assert.equal((await list('result=solved&q=sum')).length, 1);
 
       // Edit the attempt, keep its date when none is sent, then delete the problem.
-      const edited = await call(`/api/coding/attempts/${attempt.id}`, {
+      const edited = await call(`/api/coding/attempts/${attempt['id']}`, {
         method: 'PUT',
         body: { result: 'partial' },
       });
       assert.equal(edited.status, 200);
-      assert.equal((edited.data.attempt as Json).date, day);
+      assert.equal((edited.data['attempt'] as Json)['date'], day);
       assert.equal(
         (await call('/api/coding/attempts/999999999', { method: 'DELETE' })).status,
         404,
       );
 
-      const detail = await call(`/api/coding/problems/${problem.id}`);
-      assert.equal((detail.data.attempts as unknown[]).length, 2);
+      const detail = await call(`/api/coding/problems/${problem['id']}`);
+      assert.equal((detail.data['attempts'] as unknown[]).length, 2);
       assert.equal(
-        (await call(`/api/coding/problems/${problem.id}`, { method: 'DELETE' })).status,
+        (await call(`/api/coding/problems/${problem['id']}`, { method: 'DELETE' })).status,
         204,
       );
-      assert.equal((await call(`/api/coding/problems/${problem.id}`)).status, 404);
+      assert.equal((await call(`/api/coding/problems/${problem['id']}`)).status, 404);
 
       const audits = await pool.query(
         `SELECT DISTINCT entity FROM audit_log WHERE entity LIKE 'coding_%'`,
@@ -175,8 +175,8 @@ test('importing LeetCode submissions twice adds them once', { skip: !url }, asyn
   });
   const client = {
     recentAccepted: async () => [
-      { slug: slugs[0], title: 'Import one', timestamp: 1700004600 },
-      { slug: slugs[1], title: 'Import two', timestamp: 1700100000 },
+      { slug: slugs[0]!, title: 'Import one', timestamp: 1700004600 },
+      { slug: slugs[1]!, title: 'Import two', timestamp: 1700100000 },
     ],
     difficulty: async () => 'Hard' as const,
   };
@@ -195,9 +195,9 @@ test('importing LeetCode submissions twice adds them once', { skip: !url }, asyn
       );
       assert.equal(rows.length, 2, 'one attempt each, also after the second run');
       assert.deepEqual(rows[0], {
-        problem_key: slugs[0],
+        problem_key: slugs[0]!,
         difficulty: 'Hard',
-        url: `https://leetcode.com/problems/${slugs[0]}/`,
+        url: `https://leetcode.com/problems/${slugs[0]!}/`,
         result: 'solved',
         attempt_date: '2023-11-15',
       });

@@ -36,7 +36,7 @@ test('saving in bulk locks the chapter, inserts each problem and only the answer
   });
   const reply = await saveBulk(client, 5, 9, [exercise('1', 'A one'), exercise('2', null)]);
   assert.equal(reply.status, 201);
-  assert.match(calls[0].sql, /FOR SHARE/);
+  assert.match(calls[0]!.sql, /FOR SHARE/);
   const answers = calls.filter((call) => call.sql.includes('INSERT INTO exercise_answers'));
   assert.deepEqual(
     answers.map((call) => call.values),

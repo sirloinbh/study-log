@@ -14,7 +14,12 @@ type Usage = {
   cache_creation_input_tokens?: number | null;
 };
 
-type Call = { feature: ClaudeFeature; model: string; requestId?: string; started: number };
+type Call = {
+  feature: ClaudeFeature;
+  model: string;
+  requestId?: string | undefined;
+  started: number;
+};
 
 export function startClaudeCall(feature: ClaudeFeature, model: string, requestId?: string): Call {
   return { feature, model, requestId, started: performance.now() };

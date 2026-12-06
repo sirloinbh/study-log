@@ -8,7 +8,7 @@ export class LoadBoundary extends Component<
   { onRetry: () => void; children: ReactNode },
   { failed: boolean }
 > {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
@@ -16,7 +16,7 @@ export class LoadBoundary extends Component<
     this.props.onRetry();
     this.setState({ failed: false });
   };
-  render() {
+  override render() {
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="flex flex-col items-start gap-3">

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 const message = 'Input contains a character that is not allowed (NUL)';
 
@@ -49,7 +49,7 @@ test(
       ] as const) {
         const { status, data } = await call(path, init);
         assert.equal(status, 400, path);
-        assert.equal(data.error, message, path);
+        assert.equal(data['error'], message, path);
       }
     });
     assert.deepEqual(logged, [], 'no server error is logged');

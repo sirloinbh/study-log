@@ -13,7 +13,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const app = { 'x-requested-with': 'study-log' };
 const pdf = Buffer.from('%PDF-1.7\nA vector space is a set.');
 const file = (bytes: Buffer) => {
@@ -55,14 +55,14 @@ test(
       async (call) => {
         const book = (
           await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 선형대수` } })
-        ).data.textbook as { id: number };
+        ).data['textbook'] as { id: number };
         const section = (
           (
             await call(`/api/textbooks/${book.id}/contents`, {
               method: 'POST',
               body: { number: '2.1', title: 'Vector spaces' },
             })
-          ).data.content as { id: number }
+          ).data['content'] as { id: number }
         ).id;
         const base = `/api/textbooks/${book.id}/contents/${section}/key-sentences`;
         const read = (data: FormData, path = base, headers: Record<string, string> = app) =>
@@ -98,13 +98,13 @@ test(
           sentences: [{ kind: 'definition', text: 'A vector space is a set.' }],
           model: 'claude-sonnet-5-5',
         });
-        assert.deepEqual(asked[0].material, { text: 'A vector space is a set.' });
-        assert.equal(asked[0].section, '2.1 Vector spaces');
-        assert.ok(asked[0].requestId, 'the request ID reaches the finder for the usage log');
+        assert.deepEqual(asked[0]!.material, { text: 'A vector space is a set.' });
+        assert.equal(asked[0]!.section, '2.1 Vector spaces');
+        assert.ok(asked[0]!.requestId, 'the request ID reaches the finder for the usage log');
 
         // A file goes the same way; its bytes reach the finder.
         assert.equal((await read(file(pdf))).status, 200);
-        const material = asked[1].material;
+        const material = asked[1]!.material;
         assert.ok('bytes' in material && material.type === 'application/pdf');
         assert.deepEqual(material.bytes, pdf);
         assert.equal(

@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { firstRow } from '../rows.js';
+
 // The SQL of exercises, their answers and translations (#583). Every function takes the pool or the
 // transaction's client and only reads or writes rows: the rules live in service.ts, the HTTP in routes.
 
@@ -54,7 +56,7 @@ export async function textbookAndChapterExist(
        EXISTS (SELECT 1 FROM textbook_contents WHERE id = $2 AND textbook_id = $1) AS content`,
     [textbookId, contentId ?? null],
   );
-  return rows[0];
+  return firstRow(rows);
 }
 
 // Walks the tree from the top-level chapters, or from the one chapter asked for, keeping the
@@ -93,7 +95,7 @@ export async function insertExercise(
      VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}`,
     [textbookId, contentId, exercise.number, exercise.body, exercise.important],
   );
-  return rows[0];
+  return firstRow(rows);
 }
 
 export async function insertAnswer(db: Db, exerciseId: number, body: string) {

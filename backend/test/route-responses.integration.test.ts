@@ -5,7 +5,7 @@ import { operations } from '../src/openapi.js';
 import { isolatedPool, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const today = '7100-06-10';
 
 // #672: real answers of the study log, review, retrospective, schedule and search routes against the operation
@@ -50,7 +50,7 @@ test(
           },
           201,
         );
-        const logId = (created.data.studyLog as { id: number }).id;
+        const logId = (created.data['studyLog'] as { id: number }).id;
         await check('POST /api/study-logs', '/api/study-logs', { method: 'POST', body: {} }, 400);
         await check('GET /api/study-logs', '/api/study-logs?date=7100-06-09', undefined, 200);
         await check('GET /api/study-logs', '/api/study-logs?q=eigen&limit=100', undefined, 200);
@@ -92,11 +92,11 @@ test(
             undefined,
             200,
           );
-          assert.equal((listed.data.reviews as unknown[]).length, 1, range);
+          assert.equal((listed.data['reviews'] as unknown[]).length, 1, range);
         }
         await check('GET /api/reviews/today/count', '/api/reviews/today/count', undefined, 200);
         const reviews = await call('/api/reviews/today');
-        const reviewId = (reviews.data.reviews as { id: number }[])[0].id;
+        const reviewId = (reviews.data['reviews'] as { id: number }[])[0]!.id;
         await check(
           'PUT /api/reviews/:id/due-date',
           `/api/reviews/${reviewId}/due-date`,
@@ -115,7 +115,7 @@ test(
           { method: 'POST' },
           200,
         );
-        assert.ok(completed.data.next);
+        assert.ok(completed.data['next']);
         await check(
           'POST /api/reviews/:id/complete',
           `/api/reviews/${reviewId}/complete`,
@@ -129,9 +129,9 @@ test(
           404,
         );
         // Every later round, up to the last, answers `next: null` after the fifth.
-        let next = completed.data.next as { round: number } | null;
+        let next = completed.data['next'] as { round: number } | null;
         while (next) {
-          const open = (await call('/api/reviews/all')).data.reviews as {
+          const open = (await call('/api/reviews/all')).data['reviews'] as {
             id: number;
             round: number;
           }[];
@@ -142,7 +142,7 @@ test(
             { method: 'POST' },
             200,
           );
-          next = done.data.next as { round: number } | null;
+          next = done.data['next'] as { round: number } | null;
         }
 
         // Retrospectives.
@@ -196,7 +196,7 @@ test(
           items: { id: number; date: string }[];
         };
         const scheduleId = detail.schedule.id;
-        const itemId = detail.items[0].id;
+        const itemId = detail.items[0]!.id;
         await check('POST /api/schedules', '/api/schedules', { method: 'POST', body: {} }, 400);
         await check('GET /api/schedules', '/api/schedules', undefined, 200);
         await check('GET /api/schedules/:id', `/api/schedules/${scheduleId}`, undefined, 200);
@@ -229,7 +229,7 @@ test(
 
         // Search.
         const found = await check('GET /api/search', '/api/search?q=eigenvalues', undefined, 200);
-        assert.ok((found.data.results as unknown[]).length > 0);
+        assert.ok((found.data['results'] as unknown[]).length > 0);
         await check('GET /api/search', '/api/search?q=', undefined, 400);
 
         await check(

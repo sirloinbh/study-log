@@ -61,10 +61,8 @@ test('a file the sweep cannot remove is not reported as removed (#335)', async (
 
 test('a storage that cannot list is refused (#335)', async () => {
   const { storage, pool } = setup();
-  await assert.rejects(
-    sweepOrphanedFiles(pool, { ...storage, list: undefined }, { now }),
-    /cannot list/,
-  );
+  const { list: _list, ...noList } = storage;
+  await assert.rejects(sweepOrphanedFiles(pool, noList, { now }), /cannot list/);
 });
 
 test('a failed cleanup is logged as orphaned_files, never silent (#335)', async () => {
@@ -79,5 +77,5 @@ test('a failed cleanup is logged as orphaned_files, never silent (#335)', async 
   } finally {
     console.error = original;
   }
-  assert.equal(JSON.parse(lines[0]).event, 'orphaned_files');
+  assert.equal(JSON.parse(lines[0]!).event, 'orphaned_files');
 });

@@ -8,7 +8,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 const pdf = Buffer.from('%PDF-1.7\n1.2 Find the inverse.');
 const app = { 'x-requested-with': 'study-log' };
@@ -50,7 +50,7 @@ test(
       async (call) => {
         const book = (
           await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 선형대수` } })
-        ).data.textbook as { id: number };
+        ).data['textbook'] as { id: number };
         const add = async (title: string) =>
           (
             (
@@ -58,7 +58,7 @@ test(
                 method: 'POST',
                 body: { title },
               })
-            ).data.content as { id: number }
+            ).data['content'] as { id: number }
           ).id;
         const chapter = await add('1장');
         const other = await add('2장');
@@ -108,7 +108,7 @@ test(
           items: [{ number: '1.2', body: 'Find the inverse.', answer: null }],
           model: 'claude-sonnet-5-5',
         });
-        const { signal, ...source } = asked[0];
+        const { signal, ...source } = asked[0]!;
         assert.deepEqual(
           { ...source, bytes: source.bytes.toString() },
           {
@@ -170,7 +170,7 @@ test(
           saved,
         );
         assert.equal(saved.status, 201);
-        const list = saved.data.exercises as Exercise[];
+        const list = saved.data['exercises'] as Exercise[];
         assert.deepEqual(
           list.map(({ number, body, important }) => ({ number, body, important })),
           [
@@ -180,10 +180,10 @@ test(
         );
         const [first11, first12] = list;
         const answerOf = async (id: number) => (await call(`/api/exercises/${id}/answer`)).data;
-        assert.deepEqual(await answerOf(first11.id), {
-          answer: { exerciseId: first11.id, body: '(3, 4)' },
+        assert.deepEqual(await answerOf(first11!.id), {
+          answer: { exerciseId: first11!.id, body: '(3, 4)' },
         });
-        assert.deepEqual(await answerOf(first12.id), { answer: null });
+        assert.deepEqual(await answerOf(first12!.id), { answer: null });
 
         // Saving answers: matched to this chapter's exercises, replacing what is there.
         const answers = (list: unknown[], path = base) =>
@@ -193,9 +193,9 @@ test(
             method: 'POST',
             body: { body: 'Elsewhere' },
           })
-        ).data.exercise as Exercise;
+        ).data['exercise'] as Exercise;
         const outside = await answers([
-          { exerciseId: first12.id, body: 'A^{-1}' },
+          { exerciseId: first12!.id, body: 'A^{-1}' },
           { exerciseId: elsewhere.id, body: 'no' },
         ]);
         expectResponse(
@@ -207,10 +207,10 @@ test(
           [outside.status, outside.data],
           [400, { error: 'Some problems are no longer in this section. Reload and match again' }],
         );
-        assert.deepEqual(await answerOf(first12.id), { answer: null });
+        assert.deepEqual(await answerOf(first12!.id), { answer: null });
         const twice = await answers([
-          { exerciseId: first12.id, body: 'a' },
-          { exerciseId: first12.id, body: 'b' },
+          { exerciseId: first12!.id, body: 'a' },
+          { exerciseId: first12!.id, body: 'b' },
         ]);
         assert.deepEqual(
           [twice.status, twice.data],
@@ -218,8 +218,8 @@ test(
         );
 
         const stored = await answers([
-          { exerciseId: first11.id, body: '(3, 4) again' },
-          { exerciseId: first12.id, body: '$A^{-1}$' },
+          { exerciseId: first11!.id, body: '(3, 4) again' },
+          { exerciseId: first12!.id, body: '$A^{-1}$' },
         ]);
         expectResponse(
           operations,
@@ -227,16 +227,16 @@ test(
           stored,
         );
         assert.deepEqual([stored.status, stored.data], [200, { saved: 2 }]);
-        assert.deepEqual(await answerOf(first11.id), {
-          answer: { exerciseId: first11.id, body: '(3, 4) again' },
+        assert.deepEqual(await answerOf(first11!.id), {
+          answer: { exerciseId: first11!.id, body: '(3, 4) again' },
         });
-        assert.deepEqual(await answerOf(first12.id), {
-          answer: { exerciseId: first12.id, body: '$A^{-1}$' },
+        assert.deepEqual(await answerOf(first12!.id), {
+          answer: { exerciseId: first12!.id, body: '$A^{-1}$' },
         });
         assert.equal(
           (
             await answers(
-              [{ exerciseId: first11.id, body: 'x' }],
+              [{ exerciseId: first11!.id, body: 'x' }],
               `/api/textbooks/${book.id}/contents/999999999/exercises`,
             )
           ).status,
@@ -249,12 +249,12 @@ test(
           body: 'x'.repeat(15000),
         }));
         assert.equal((await bulk(long)).status, 201);
-        const savedLong = (await call(base)).data.exercises as Exercise[];
+        const savedLong = (await call(base)).data['exercises'] as Exercise[];
         const bigAnswers = savedLong
           .filter((exercise) => exercise.number.startsWith('9.'))
           .map((exercise) => ({ exerciseId: exercise.id, body: 'y'.repeat(15000) }));
         assert.deepEqual((await answers(bigAnswers)).data, { saved: 20 });
-        const tooLarge = await call(`/api/exercises/${first11.id}`, {
+        const tooLarge = await call(`/api/exercises/${first11!.id}`, {
           method: 'PUT',
           body: { number: '1.1', body: 'x'.repeat(300000) },
         });

@@ -46,7 +46,7 @@ test('invalid study logs are rejected with English messages before touching the 
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/study-logs', { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -54,13 +54,13 @@ test('invalid study logs are rejected with English messages before touching the 
 test('invalid list queries and ids are rejected in English', async () => {
   await withApi(untouchedPool, async (call) => {
     assert.match(
-      String((await call('/api/study-logs?date=2026-13-01')).data.error),
+      String((await call('/api/study-logs?date=2026-13-01')).data['error']),
       /This date does not exist/,
     );
-    assert.match(String((await call('/api/study-logs?limit=500')).data.error), /at most 100/);
+    assert.match(String((await call('/api/study-logs?limit=500')).data['error']), /at most 100/);
     const { status, data } = await call('/api/study-logs/abc');
     assert.equal(status, 400);
-    assert.match(String(data.error), /Invalid study log ID/);
+    assert.match(String(data['error']), /Invalid study log ID/);
   });
 });
 
@@ -74,27 +74,27 @@ test('bodies that are not a JSON object are rejected in English before touching 
       const path = init.method === 'PUT' ? '/api/study-logs/1' : '/api/study-logs';
       const { status, data } = await call(path, init);
       assert.equal(status, 400, JSON.stringify(init));
-      assert.equal(data.error, 'Send the study log as a JSON object');
+      assert.equal(data['error'], 'Send the study log as a JSON object');
     }
     // Broken JSON and bare JSON strings are refused by the JSON body parser itself.
     for (const rawBody of ['{"studyDate":', '"text"']) {
       const malformed = await call('/api/study-logs', { method: 'POST', rawBody });
       assert.equal(malformed.status, 400, rawBody);
-      assert.equal(malformed.data.error, 'Request body is not valid JSON');
+      assert.equal(malformed.data['error'], 'Request body is not valid JSON');
     }
     const tooLarge = await call('/api/study-logs', {
       method: 'POST',
       rawBody: JSON.stringify({ ...valid, memo: 'a'.repeat(300 * 1024) }),
     });
     assert.equal(tooLarge.status, 413);
-    assert.equal(tooLarge.data.error, 'Request body is too large');
+    assert.equal(tooLarge.data['error'], 'Request body is too large');
     const unsupported = await call('/api/study-logs', {
       method: 'POST',
       rawBody: JSON.stringify(valid),
       contentType: 'application/json; charset=latin1',
     });
     assert.equal(unsupported.status, 415);
-    assert.equal(unsupported.data.error, 'Cannot process the request');
+    assert.equal(unsupported.data['error'], 'Cannot process the request');
   });
 });
 
@@ -104,7 +104,7 @@ test('ids that are not plain positive integers are rejected before touching the 
       for (const init of [{}, { method: 'PUT', body: valid }, { method: 'DELETE' }]) {
         const { status, data } = await call(`/api/study-logs/${id}`, init);
         assert.equal(status, 400, `${id} ${JSON.stringify(init)}`);
-        assert.match(String(data.error), /Invalid study log ID/);
+        assert.match(String(data['error']), /Invalid study log ID/);
       }
     }
   });
@@ -115,7 +115,7 @@ test('missing study logs answer an English 404 for read, update and delete', asy
     for (const init of [{}, { method: 'PUT', body: valid }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/study-logs/999', init);
       assert.equal(status, 404);
-      assert.equal(data.error, 'Study log not found');
+      assert.equal(data['error'], 'Study log not found');
     }
   });
 });
@@ -148,7 +148,7 @@ test('a NUL character in the input is an English 400, not a logged server error'
         body: { ...valid, memo: '메모\u0000' },
       });
       assert.equal(status, 400);
-      assert.equal(data.error, 'Input contains a character that is not allowed (NUL)');
+      assert.equal(data['error'], 'Input contains a character that is not allowed (NUL)');
     });
   } finally {
     console.error = original;
@@ -174,7 +174,7 @@ test('search conditions are checked before touching the DB (#18)', async () => {
     ] as const) {
       const { status, data } = await call(path);
       assert.equal(status, 400, path);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -193,7 +193,7 @@ test('search conditions combine, and wildcards in the words are plain characters
         encodeURIComponent(' 50%_ ') +
         '&from=2026-10-01&to=2026-10-31&textbookId=7&limit=100',
     );
-    assert.deepEqual(sent[0].params, [7, '%50\\%\\_%', '2026-10-01', '2026-10-31', 100]);
-    assert.match(sent[0].sql, /l\.memo ILIKE \$2/);
+    assert.deepEqual(sent[0]!.params, [7, '%50\\%\\_%', '2026-10-01', '2026-10-31', 100]);
+    assert.match(sent[0]!.sql, /l\.memo ILIKE \$2/);
   });
 });

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const key = 'zz-memo-test';
 
 // A pasted answer from Claude: a heading, a numbered list, a fenced Python block with tabs, blank
@@ -50,7 +50,7 @@ test(
         },
       });
       assert.equal(made.status, 201);
-      const problem = made.data.problem as { id: number; memo: string };
+      const problem = made.data['problem'] as { id: number; memo: string };
       assert.equal(problem.memo, '', 'a new problem has an empty memo');
 
       const saved = await call(`/api/coding/problems/${problem.id}/memo`, {
@@ -58,11 +58,11 @@ test(
         body: { memo: answer },
       });
       assert.equal(saved.status, 200);
-      assert.equal((saved.data.problem as { memo: string }).memo, answer);
+      assert.equal((saved.data['problem'] as { memo: string }).memo, answer);
 
       const detail = await call(`/api/coding/problems/${problem.id}`);
-      assert.equal((detail.data.problem as { memo: string }).memo, answer, 'saved unchanged');
-      const attempts = detail.data.attempts as { notes: string }[];
+      assert.equal((detail.data['problem'] as { memo: string }).memo, answer, 'saved unchanged');
+      const attempts = detail.data['attempts'] as { notes: string }[];
       assert.equal(
         attempts[0]?.notes,
         'an attempt note',
@@ -73,7 +73,7 @@ test(
         method: 'PUT',
         body: { memo: '' },
       });
-      assert.equal((cleared.data.problem as { memo: string }).memo, '');
+      assert.equal((cleared.data['problem'] as { memo: string }).memo, '');
 
       const atLimit = 'a'.repeat(50000);
       const full = await call(`/api/coding/problems/${problem.id}/memo`, {
@@ -86,10 +86,10 @@ test(
         body: { memo: `${atLimit}a` },
       });
       assert.equal(tooLong.status, 400);
-      assert.match(String(tooLong.data.error), /memo must be at most 50000 characters/);
+      assert.match(String(tooLong.data['error']), /memo must be at most 50000 characters/);
       const after = await call(`/api/coding/problems/${problem.id}`);
       assert.equal(
-        (after.data.problem as { memo: string }).memo,
+        (after.data['problem'] as { memo: string }).memo,
         atLimit,
         'a refused memo changes nothing',
       );
@@ -122,10 +122,12 @@ test('a problem can be added with its memo', { skip: !url }, async (t) => {
       body: { site: 'other', problemKey: `${key}-new`, title: 'With memo', memo: answer },
     });
     assert.equal(made.status, 201);
-    assert.equal((made.data.problem as { memo: string }).memo, answer);
+    assert.equal((made.data['problem'] as { memo: string }).memo, answer);
     const table = await call('/api/coding/table');
     assert.ok(
-      (table.data.problems as { problemKey: string }[]).some((r) => r.problemKey === `${key}-new`),
+      (table.data['problems'] as { problemKey: string }[]).some(
+        (r) => r.problemKey === `${key}-new`,
+      ),
     );
   });
 });

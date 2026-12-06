@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { auditChange } from './audit-log.js';
 import { removeStoredFiles, storedKeys } from './exercise-files.js';
 import type { FileStorage } from './file-storage.js';
+import { firstRow } from './rows.js';
 import { inTransaction } from './sql.js';
 import { parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -82,12 +83,15 @@ export const contentBulkInput = z.object(
       )
       .refine((value) => value.length >= 1, 'There are no contents entries to add')
       .superRefine((entries, ctx) => {
-        if (entries.length && entries[0].level !== 0)
+        if (entries.length && entries[0]?.level !== 0)
           ctx.addIssue({
             code: 'custom',
             message: 'The first contents entry must be at the top level',
           });
-        const skipped = entries.findIndex((e, i) => i > 0 && e.level > entries[i - 1].level + 1);
+        const skipped = entries.findIndex((e, i) => {
+          const previous = entries[i - 1];
+          return previous !== undefined && e.level > previous.level + 1;
+        });
         if (skipped > 0)
           ctx.addIssue({
             code: 'custom',
@@ -152,7 +156,7 @@ const send = (res: Response, reply: Reply) =>
 
 export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
   const router = Router({ mergeParams: true });
-  const textbookOf = (params: Record<string, string>) => parseId(params.textbookId, 'textbook');
+  const textbookOf = (params: Record<string, string>) => parseId(params['textbookId'], 'textbook');
 
   router.get('/', async (req, res) => {
     const textbookId = textbookOf(req.params);
@@ -180,11 +184,12 @@ export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
          RETURNING ${columns}`,
         [textbookId, entry.parentId, entry.number, entry.title],
       );
-      await auditChange(req, res, client, 'create', 'textbook_content', rows[0].id, {
+      const content = firstRow(rows);
+      await auditChange(req, res, client, 'create', 'textbook_content', content.id, {
         textbookId,
         title: entry.title,
       });
-      return { status: 201, body: { content: rows[0] } };
+      return { status: 201, body: { content } };
     });
     send(res, reply);
   });
@@ -201,9 +206,9 @@ export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
       );
       // The id of the latest entry at each level, and how many children each parent has so far.
       const path: number[] = [];
-      const counts = new Map<number | null, number>([[null, rows[0].next]]);
+      const counts = new Map<number | null, number>([[null, firstRow(rows).next]]);
       for (const entry of entries) {
-        const parentId = entry.level === 0 ? null : path[entry.level - 1];
+        const parentId = entry.level === 0 ? null : (path[entry.level - 1] ?? null);
         const position = counts.get(parentId) ?? 0;
         const inserted = await client.query<{ id: number }>(
           `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
@@ -212,7 +217,7 @@ export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
         );
         counts.set(parentId, position + 1);
         path.length = entry.level;
-        path.push(inserted.rows[0].id);
+        path.push(firstRow(inserted.rows).id);
       }
       await auditChange(req, res, client, 'create', 'textbook_content', null, {
         textbookId,
@@ -303,11 +308,12 @@ export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
           },
         };
       }
-      if (rows.length === 0) return { status: 404, body: contentNotFound };
+      const removed = rows[0];
+      if (!removed) return { status: 404, body: contentNotFound };
       await client.query(
         `UPDATE textbook_contents SET position = position - 1
          WHERE textbook_id = $1 AND parent_id IS NOT DISTINCT FROM $2 AND position > $3`,
-        [textbookId, rows[0].parentId, rows[0].position],
+        [textbookId, removed.parentId, removed.position],
       );
       await auditChange(req, res, client, 'delete', 'textbook_content', id, { textbookId });
       keys = stored;

@@ -73,7 +73,7 @@ test('an upload for a missing exercise is refused before its body is read or sto
         form: form(Buffer.from('not read')),
         headers: app,
       });
-      assert.deepEqual([status, data.error], [404, 'Exercise not found']);
+      assert.deepEqual([status, data['error']], [404, 'Exercise not found']);
     },
     { fileStorage: { put: refuse, get: refuse, remove: refuse } },
   );
@@ -84,7 +84,7 @@ test('uploads that are not allowed are refused before anything is stored (#28)',
     const post = (init: { form?: FormData; headers?: Record<string, string>; path?: string }) =>
       call(init.path ?? '/api/exercises/1/files', {
         method: 'POST',
-        form: init.form,
+        ...(init.form ? { form: init.form } : {}),
         headers: init.headers ?? app,
       });
     const cases: [Promise<{ status: number; data: Record<string, unknown> }>, number, RegExp][] = [
@@ -121,8 +121,8 @@ test('uploads that are not allowed are refused before anything is stored (#28)',
     ];
     for (const [request, status, message] of cases) {
       const response = await request;
-      assert.equal(response.status, status, String(response.data.error));
-      assert.match(String(response.data.error), message);
+      assert.equal(response.status, status, String(response.data['error']));
+      assert.match(String(response.data['error']), message);
     }
 
     const two = form(pdf);
@@ -133,7 +133,7 @@ test('uploads that are not allowed are refused before anything is stored (#28)',
     for (const sent of [two, otherField]) {
       const { status, data } = await post({ form: sent });
       assert.equal(status, 400);
-      assert.match(String(data.error), /Send one file in the file field/);
+      assert.match(String(data['error']), /Send one file in the file field/);
     }
   });
 });
@@ -174,7 +174,7 @@ test('S3 storage sends to the configured bucket and explains SDK failures (#28)'
   assert.deepEqual(await Readable.from(await storage.get('exercises/1/a.png')).toArray(), [png]);
   await storage.remove('exercises/1/a.pdf');
   assert.deepEqual(
-    sent.map(({ name, input }) => [name, input.Bucket, input.Key, input.ContentType]),
+    sent.map(({ name, input }) => [name, input['Bucket'], input['Key'], input['ContentType']]),
     [
       ['PutObjectCommand', 'study-files', 'exercises/1/a.pdf', 'application/pdf'],
       ['GetObjectCommand', 'study-files', 'exercises/1/a.png', undefined],
@@ -226,12 +226,12 @@ test('an S3 failure is logged once with its name and request ID, and no key (#26
     console.error = original;
   }
   assert.equal(lines.length, 1);
-  const entry = JSON.parse(lines[0]);
+  const entry = JSON.parse(lines[0]!);
   assert.equal(entry.event, 'file_storage_failed');
   assert.equal(entry.error_name, 'SlowDown');
   assert.equal(entry.aws_request_id, 'REQ123');
   assert.equal(entry.http_status, 503);
-  assert.doesNotMatch(lines[0], /secret-name|study-files/);
+  assert.doesNotMatch(lines[0]!, /secret-name|study-files/);
 });
 
 test('files that S3 will not remove are logged by key and never throw (#265)', async () => {
@@ -259,7 +259,7 @@ test('files that S3 will not remove are logged by key and never throw (#265)', a
   assert.deepEqual(failed, keys.slice(10, 20));
   assert.equal(removed.length, 15);
   assert.equal(lines.length, 1);
-  const entry = JSON.parse(lines[0]);
+  const entry = JSON.parse(lines[0]!);
   assert.equal(entry.event, 'orphaned_files');
   assert.equal(entry.count, 10);
   assert.deepEqual(entry.keys, keys.slice(10, 20));
@@ -298,7 +298,7 @@ test('an exercise is limited in file count and in total size (#266)', async () =
           form: form(pdf),
           headers: app,
         });
-        outcome = [result.status, result.data.error];
+        outcome = [result.status, result.data['error']];
       },
       { fileStorage: storage },
     );
@@ -337,7 +337,7 @@ test('one upload too many at once gets a 503 and the others go through (#266)', 
       // Every slot is busy with a stored file waiting: the next one is turned away at once.
       const extra = await send();
       assert.equal(extra.status, 503);
-      assert.match(String(extra.data.error), /Too many uploads/);
+      assert.match(String(extra.data['error']), /Too many uploads/);
       release();
       const statuses = (await Promise.all(inFlight)).map((r) => r.status);
       assert.deepEqual(statuses, Array(maxConcurrentUploads).fill(201));

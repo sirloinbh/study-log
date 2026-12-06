@@ -11,7 +11,7 @@ export const calendarQuery = z.object({
 
 // The first and last day of a YYYY-MM month, as YYYY-MM-DD strings.
 export function monthRange(month: string) {
-  const [year, number] = month.split('-').map(Number);
+  const [year = 0, number = 0] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
 }

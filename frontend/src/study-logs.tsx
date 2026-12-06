@@ -35,9 +35,9 @@ function readStoredEntry(today: string): StudyLogForm | undefined {
     orNumber('textbookId') &&
     orNumber('contentId') &&
     orNumber('understanding') &&
-    (v.goalAchieved === null || typeof v.goalAchieved === 'boolean') &&
-    Array.isArray(v.finishedContentIds) &&
-    v.finishedContentIds.every((id) => typeof id === 'number');
+    (v['goalAchieved'] === null || typeof v['goalAchieved'] === 'boolean') &&
+    Array.isArray(v['finishedContentIds']) &&
+    v['finishedContentIds'].every((id) => typeof id === 'number');
   return ok ? { ...emptyForm(today), ...(v as unknown as StudyLogForm) } : undefined;
 }
 
@@ -53,7 +53,7 @@ export function StudyLogs({
   onEditEnd,
 }: {
   today: string;
-  editId?: number;
+  editId?: number | undefined;
   // `saved` is the status text when the edit ended with a save.
   onEditEnd?: (saved?: string) => void;
 }) {
@@ -100,13 +100,15 @@ export function StudyLogs({
   const reloadAll = useRefreshStudyLogs();
 
   const createKey = useCreateKey();
-  const saveLog = useApiMutation<unknown, { id?: number; body: StudyLogForm }>(({ id, body }) => ({
-    path: id === undefined ? '/api/study-logs' : `/api/study-logs/${id}`,
-    method: id === undefined ? 'POST' : 'PUT',
-    body,
-    // A retry of an add whose answer was lost must not save the log twice.
-    headers: id === undefined ? createKey.headerFor(JSON.stringify(body)) : undefined,
-  }));
+  const saveLog = useApiMutation<unknown, { id?: number | undefined; body: StudyLogForm }>(
+    ({ id, body }) => ({
+      path: id === undefined ? '/api/study-logs' : `/api/study-logs/${id}`,
+      method: id === undefined ? 'POST' : 'PUT',
+      body,
+      // A retry of an add whose answer was lost must not save the log twice.
+      ...(id === undefined ? { headers: createKey.headerFor(JSON.stringify(body)) } : {}),
+    }),
+  );
 
   // A change to the form takes back what was said about the last try.
   const patch = (changes: Partial<StudyLogForm>) => {

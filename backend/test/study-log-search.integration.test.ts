@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #18. Requires a dedicated test DB with database/migrations applied. Skipped (not passed)
 // without it. Uses 2101, a year no other test file writes study logs to; every search here is
@@ -34,7 +34,7 @@ test(
             method: 'POST',
             body: { title: '[통합테스트 일지 검색] 선형대수' },
           })
-        ).data.textbook as { id: number }
+        ).data['textbook'] as { id: number }
       ).id;
       const add = (studyDate: string, memo: string, textbookId?: number) =>
         call('/api/study-logs', {
@@ -55,8 +55,9 @@ test(
 
       const memos = async (query: string) =>
         (
-          (await call(`/api/study-logs?from=2101-01-01&to=2101-12-31&limit=100${query}`)).data
-            .studyLogs as { memo: string }[]
+          (await call(`/api/study-logs?from=2101-01-01&to=2101-12-31&limit=100${query}`)).data[
+            'studyLogs'
+          ] as { memo: string }[]
         ).map((log) => log.memo);
 
       // Words in the memo, any case, newest first.
@@ -68,14 +69,18 @@ test(
       assert.deepEqual(await memos(`&q=고유&textbookId=${book}`), ['고유벡터 연습']);
       assert.deepEqual(await memos(`&textbookId=${book}`), ['고유벡터 연습', 'Eigenvalue 정리']);
       const march = (
-        (await call('/api/study-logs?from=2101-03-01&to=2101-03-31&limit=100')).data.studyLogs as {
+        (await call('/api/study-logs?from=2101-03-01&to=2101-03-31&limit=100')).data[
+          'studyLogs'
+        ] as {
           memo: string;
         }[]
       ).map((log) => log.memo);
       assert.deepEqual(march, ['미적분 복습 고유값', 'Eigenvalue 정리']);
       assert.deepEqual(
         (
-          (await call('/api/study-logs?q=고유&from=2101-04-01&to=2101-12-31')).data.studyLogs as {
+          (await call('/api/study-logs?q=고유&from=2101-04-01&to=2101-12-31')).data[
+            'studyLogs'
+          ] as {
             memo: string;
           }[]
         ).map((log) => log.memo),

@@ -43,7 +43,7 @@ export function exerciseAttemptRoutes(pool: Pool, today: () => string) {
 
   // Newest first, so the history reads from the latest try.
   router.get('/', async (req, res) => {
-    const id = parseId((req.params as Record<string, string>).id, 'exercise');
+    const id = parseId((req.params as Record<string, string>)['id'], 'exercise');
     const exercise = await pool.query('SELECT 1 FROM exercises WHERE id = $1', [id]);
     if (!exercise.rowCount) return void res.status(404).json(notFound);
     // Each attempt carries the feedback Claude gave on it (#363), oldest first.
@@ -60,7 +60,7 @@ export function exerciseAttemptRoutes(pool: Pool, today: () => string) {
   });
 
   router.post('/', async (req, res) => {
-    const id = parseId((req.params as Record<string, string>).id, 'exercise');
+    const id = parseId((req.params as Record<string, string>)['id'], 'exercise');
     const input = attemptInput.parse(req.body);
     const date = input.date ?? today();
     try {

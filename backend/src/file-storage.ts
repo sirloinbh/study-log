@@ -30,7 +30,7 @@ export class FileStorageError extends Error {
   }
 }
 
-type S3Settings = { bucket?: string; region?: string };
+type S3Settings = { bucket?: string | undefined; region?: string | undefined };
 
 // Logs the SDK failure before it is mapped, so a 502 can be traced: the error name, its message, and
 // the AWS request ID. The line carries no bucket, key, or credentials (the SDK messages do not
@@ -79,7 +79,7 @@ function explain(error: unknown): never {
 // made on first use, so the server starts (and the rest of the app works) without them; until they
 // are set, only file requests fail.
 export function s3Storage(
-  settings: S3Settings = { bucket: process.env.FILE_BUCKET, region: process.env.AWS_REGION },
+  settings: S3Settings = { bucket: process.env['FILE_BUCKET'], region: process.env['AWS_REGION'] },
   client?: Pick<S3Client, 'send'>,
 ): FileStorage {
   let s3 = client;

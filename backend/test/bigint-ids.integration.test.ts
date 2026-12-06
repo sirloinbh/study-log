@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Past the 32-bit integer range, and the largest id the API accepts (15 digits).
 const ids = [3_000_000_000, 999_999_999_999_999];
@@ -47,25 +47,25 @@ test(
 
         const book = await call(`/api/textbooks/${id}`);
         assert.equal(book.status, 200, `textbook ${id}`);
-        assert.equal((book.data.textbook as { id: number }).id, id);
+        assert.equal((book.data['textbook'] as { id: number }).id, id);
 
         const contents = await call(`/api/textbooks/${id}/contents`);
         assert.equal(contents.status, 200, `contents ${id}`);
-        const [chapter] = contents.data.contents as { id: number; parentId: number | null }[];
-        assert.equal(chapter.id, id);
+        const [chapter] = contents.data['contents'] as { id: number; parentId: number | null }[];
+        assert.equal(chapter!.id, id);
         // A section added under it gets an ordinary id and the big parent id.
         const section = await call(`/api/textbooks/${id}/contents`, {
           method: 'POST',
           body: { title: '역행렬', parentId: id },
         });
         assert.equal(section.status, 201, `section under ${id}`);
-        assert.equal((section.data.content as { parentId: number }).parentId, id);
+        assert.equal((section.data['content'] as { parentId: number }).parentId, id);
 
         const exercise = await call(`/api/exercises/${id}`);
         assert.equal(exercise.status, 200, `exercise ${id}`);
         assert.deepEqual(
           (({ id, textbookId, contentId }) => ({ id, textbookId, contentId }))(
-            exercise.data.exercise as { id: number; textbookId: number; contentId: number },
+            exercise.data['exercise'] as { id: number; textbookId: number; contentId: number },
           ),
           { id, textbookId: id, contentId: id },
         );
@@ -74,7 +74,7 @@ test(
           body: { body: '정답' },
         });
         assert.equal(answer.status, 200, `answer ${id}`);
-        assert.equal((answer.data.answer as { exerciseId: number }).exerciseId, id);
+        assert.equal((answer.data['answer'] as { exerciseId: number }).exerciseId, id);
 
         const log = await call('/api/study-logs', {
           method: 'POST',
@@ -87,7 +87,7 @@ test(
           },
         });
         assert.equal(log.status, 201, `study log ${id}`);
-        const saved = log.data.studyLog as { textbookId: number; contentId: number };
+        const saved = log.data['studyLog'] as { textbookId: number; contentId: number };
         assert.deepEqual([saved.textbookId, saved.contentId], [id, id]);
       }
     });

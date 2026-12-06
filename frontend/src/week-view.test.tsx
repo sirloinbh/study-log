@@ -49,8 +49,8 @@ test('weekDays sums each day, leaves planned logs out of the minutes and keeps e
     '2026-10-23',
     '2026-10-24',
   ]);
-  expect(days[1].minutes).toBe(90);
-  expect(days[1].logs).toHaveLength(3);
+  expect(days[1]!.minutes).toBe(90);
+  expect(days[1]!.logs).toHaveLength(3);
   expect(days[0]).toMatchObject({ minutes: 0, logs: [] });
 });
 

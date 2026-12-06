@@ -32,7 +32,7 @@ test('invalid problems and attempts are rejected with English messages', async (
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/coding/problems', { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body).slice(0, 80));
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
     for (const [path, message] of [
       ['/api/coding/problems?site=gitlab', /The site must be/],
@@ -43,7 +43,7 @@ test('invalid problems and attempts are rejected with English messages', async (
     ] as const) {
       const { status, data } = await call(path);
       assert.equal(status, 400, path);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
     const attempt = await call('/api/coding/problems/1/attempts', {
       method: 'POST',

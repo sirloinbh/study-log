@@ -292,6 +292,10 @@ export async function withApi(
   });
   try {
     await run(async (path, init = {}) => {
+      const body =
+        init.form ??
+        init.rawBody ??
+        (init.body === undefined ? undefined : JSON.stringify(init.body));
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         method: init.method ?? 'GET',
         headers: {
@@ -301,10 +305,7 @@ export async function withApi(
           ...init.headers,
         },
         // A form sets its own multipart content type and boundary (#28).
-        body:
-          init.form ??
-          init.rawBody ??
-          (init.body === undefined ? undefined : JSON.stringify(init.body)),
+        ...(body === undefined ? {} : { body }),
       });
       // 204 responses have no body; a stored file (#28) is not JSON.
       const bytes = Buffer.from(await response.arrayBuffer());

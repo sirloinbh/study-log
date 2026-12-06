@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { firstRow } from '../rows.js';
 import type { PlannedItem } from './plan.js';
 
 // The SQL of schedules and their items (#607). Every function takes the pool or the transaction's client
@@ -102,7 +103,7 @@ export async function insertSchedule(
       input.textbookId,
     ],
   );
-  return rows[0].id;
+  return firstRow(rows).id;
 }
 
 export async function insertItems(client: Db, scheduleId: number, items: PlannedItem[]) {

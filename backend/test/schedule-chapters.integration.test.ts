@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { holdExactTotalsLock, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Chapter = { id: number; number: string; title: string };
 type Item = { date: string; targetMinutes: number; contents: Chapter[] };
@@ -43,7 +43,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
     async (call) => {
       const book = async (title: string, chapters: number) => {
         const made = await call('/api/textbooks', { method: 'POST', body: { title } });
-        const id = (made.data.textbook as { id: number }).id;
+        const id = (made.data['textbook'] as { id: number }).id;
         books.push(id);
         const ids: number[] = [];
         for (let number = 1; number <= chapters; number++) {
@@ -51,7 +51,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
             method: 'POST',
             body: { number: String(number), title: `${number}장` },
           });
-          ids.push((content.data.content as { id: number }).id);
+          ids.push((content.data['content'] as { id: number }).id);
         }
         return { id, chapters: ids };
       };
@@ -86,7 +86,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
         assert.equal(detail.schedule.textbookId, four.id);
         assert.equal(detail.schedule.textbookTitle, '네 장짜리 책');
         assert.deepEqual(
-          { ...detail.items[0].contents[0], id: 0 },
+          { ...detail.items[0]!.contents[0], id: 0 },
           { id: 0, number: '1', title: '1장' },
         );
         // And the same when read again.
@@ -150,7 +150,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
           method: 'POST',
           body: { parentId: four.chapters[0], title: '1절' },
         });
-        const sectionId = (section.data.content as { id: number }).id;
+        const sectionId = (section.data['content'] as { id: number }).id;
         const [first, second] = four.chapters;
         const cases: [unknown, RegExp][] = [
           [{ textbookId: 999_999_999_999 }, /Textbook not found/],
@@ -168,7 +168,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
           const before = holidayCalls;
           const refused = await create(body(chapters, '8040-03-05', '8040-03-06'));
           assert.equal(refused.status, 400, JSON.stringify(chapters));
-          assert.match(String(refused.data.error), message);
+          assert.match(String(refused.data['error']), message);
           assert.equal(holidayCalls, before);
         }
         const none = await pool.query("SELECT 1 FROM schedules WHERE start_date = '8040-03-05'");
@@ -221,7 +221,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
         );
         whileReading = async () => undefined;
         assert.equal(refused.status, 400, JSON.stringify(refused.data));
-        assert.match(String(refused.data.error), /Chapter not found/);
+        assert.match(String(refused.data['error']), /Chapter not found/);
       });
 
       await t.test('creating waits for a change to the book in progress', async () => {
@@ -264,7 +264,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
           );
           await finished;
           assert.equal(answered.status, 400, JSON.stringify(answered.data));
-          assert.match(String(answered.data.error), /Chapter not found/);
+          assert.match(String(answered.data['error']), /Chapter not found/);
         } finally {
           whileReading = async () => undefined;
           try {
@@ -285,7 +285,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
         const blockedBook = await call(`/api/textbooks/${kept.id}`, { method: 'DELETE' });
         assert.equal(blockedBook.status, 409);
         assert.equal(
-          blockedBook.data.error,
+          blockedBook.data['error'],
           'A textbook with a study log or schedule attached cannot be deleted',
         );
         const blockedChapter = await call(
@@ -294,7 +294,7 @@ test('a book is laid out over a schedule, chapter by chapter', { skip: !url }, a
         );
         assert.equal(blockedChapter.status, 409);
         assert.equal(
-          blockedChapter.data.error,
+          blockedChapter.data['error'],
           'A contents entry with a study log or schedule attached cannot be deleted',
         );
 

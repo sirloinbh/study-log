@@ -47,7 +47,7 @@ const row = (extra: Partial<GoalListRow> = {}): GoalListRow => ({
   targetDate: null,
   ...progress,
   alreadyLogged: 2,
-  next: [items[1], items[2]],
+  next: [items[1]!, items[2]!],
   ...extra,
 });
 

@@ -31,9 +31,9 @@ test('earlier feedback is shown, and a typed solution is sent for the chosen mod
   fireEvent.click(screen.getByRole('button', { name: '1.1 get grade' }));
   expect(await screen.findByText('Grade saved with this attempt')).toBeInTheDocument();
   const [request] = api.sent;
-  expect(request.form?.get('mode')).toBe('grade');
-  expect(request.form?.get('solution')).toBe('my steps');
-  expect(request.headers).toEqual({ 'x-requested-with': 'study-log' });
+  expect(request!.form?.get('mode')).toBe('grade');
+  expect(request!.form?.get('solution')).toBe('my steps');
+  expect(request!.headers).toEqual({ 'x-requested-with': 'study-log' });
   expect(onSaved).toHaveBeenCalled();
 });
 

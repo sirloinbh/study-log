@@ -21,9 +21,9 @@ function token(scope: string, tool: string, key = privateKey) {
 
 test(
   'AI tool: list study logs with scopes, signatures and audit rows',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const server = createApp(pool, { toolsPublicKey }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -125,9 +125,9 @@ test(
 
 test(
   'AI tools are off without the shared-ai public key',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = createApp(pool).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
     const address = server.address();

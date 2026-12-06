@@ -24,7 +24,7 @@ test('an invalid month is an English 400 before touching the DB', async () => {
     for (const month of ['2026-13', '2026-00', '2026-1', '0000-05', 'abc', '2026-10-01']) {
       const { status, data } = await call(`/api/study-logs/calendar?month=${month}`);
       assert.equal(status, 400, month);
-      assert.match(String(data.error), /The month must be in YYYY-MM format/);
+      assert.match(String(data['error']), /The month must be in YYYY-MM format/);
     }
   });
 });
@@ -42,7 +42,7 @@ test('without a month the calendar shows the month of today in the service time 
     async (call) => {
       const { status, data } = await call('/api/study-logs/calendar');
       assert.equal(status, 200);
-      assert.equal(data.month, '2026-11');
+      assert.equal(data['month'], '2026-11');
       assert.deepEqual(sent[0], ['2026-11-01', '2026-11-30']);
     },
     { today: () => '2026-11-03' },

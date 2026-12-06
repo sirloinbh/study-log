@@ -59,7 +59,7 @@ test('completing a completed day and reopening an open day are 409 and change no
 test('completing an open day and reopening a completed one each run one update', async () => {
   const completing = fakeClient();
   assert.equal(await completeDay(completing.client, 1, open, '2026-12-10'), undefined);
-  assert.deepEqual(completing.calls[0].values, [1, '2026-12-10']);
+  assert.deepEqual(completing.calls[0]!.values, [1, '2026-12-10']);
   const reopening = fakeClient();
   assert.equal(await reopenDay(reopening.client, 1, done, '2026-12-10'), undefined);
   assert.equal(reopening.calls.length, 1);
@@ -78,7 +78,7 @@ test('moving one day updates only that day, and moving with later days checks ho
   const one = fakeClient();
   assert.equal(await moveDay(one.client, 1, open, '2026-12-03', move('2026-12-12')), undefined);
   assert.equal(one.calls.length, 1);
-  assert.deepEqual(one.calls[0].values, [1, '2026-12-12']);
+  assert.deepEqual(one.calls[0]!.values, [1, '2026-12-12']);
 
   const far = fakeClient(() => ({ rows: [{ last: '2029-06-01' }] }));
   const refused = await moveDay(far.client, 1, open, '2026-12-03', move('2026-12-12', true));

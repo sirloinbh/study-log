@@ -8,7 +8,7 @@ import { operations } from '../src/openapi.js';
 import { holdExactTotalsLock, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #46. Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without
 // it. An early year keeps other test files' later reviews out at this "today" (not below 100, where
@@ -53,12 +53,12 @@ test('review statistics follow the original due dates', { skip: !url }, async (t
           },
         });
         assert.equal(created.status, 201);
-        const logId = (created.data.studyLog as { id: number }).id;
+        const logId = (created.data['studyLog'] as { id: number }).id;
         const { rows } = await pool.query<{ id: number }>(
           'UPDATE reviews SET completed_on = $2 WHERE study_log_id = $1 RETURNING id',
           [logId, completedOn],
         );
-        return rows[0].id;
+        return rows[0]!.id;
       };
 
       await t.test('nothing scheduled has no rate', async () => {
@@ -122,13 +122,16 @@ test('review statistics follow the original due dates', { skip: !url }, async (t
 
       await t.test('without a period it is this week', async () => {
         const { data } = await call('/api/stats/reviews');
-        assert.equal(data.period, 'week');
+        assert.equal(data['period'], 'week');
       });
 
       await t.test('an unknown period answers an English 400', async () => {
         const { status, data } = await call('/api/stats/reviews?period=year');
         assert.equal(status, 400);
-        assert.equal(data.error, 'The period must be this week, this month, last 3 months, or all');
+        assert.equal(
+          data['error'],
+          'The period must be this week, this month, last 3 months, or all',
+        );
       });
     },
     { today: () => today },

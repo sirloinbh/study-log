@@ -2,7 +2,7 @@ export type CalendarDay = { date: string; minutes: number; logs: number };
 
 // "2026-10" moved by `delta` months.
 export function shiftMonth(month: string, delta: number) {
-  const [year, number] = month.split('-').map(Number);
+  const [year = 0, number = 1] = month.split('-').map(Number);
   const moved = new Date(Date.UTC(year, number - 1 + delta, 1));
   return moved.toISOString().slice(0, 7);
 }
@@ -14,8 +14,9 @@ export const monthTitle = (month: string) =>
 
 // The month's days in rows of seven, Sunday first (#96); the slots before the 1st are null.
 export function calendarCells(days: CalendarDay[]) {
-  if (days.length === 0) return [];
-  const weekday = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
+  const first = days[0];
+  if (first === undefined) return [];
+  const weekday = new Date(`${first.date}T00:00:00Z`).getUTCDay();
   return [...Array<null>(weekday).fill(null), ...days];
 }
 

@@ -154,7 +154,7 @@ describe('a textbook', () => {
     expect(screen.queryByLabelText('First chapter')).toBeNull();
     submit();
     await screen.findByRole('heading', { level: 2, name: '선형대수 1회독' });
-    expect(sent[0].body as object).not.toHaveProperty('chapters');
+    expect(sent[0]!.body as object).not.toHaveProperty('chapters');
   });
 
   test('its whole range is sent as no chapters picked, and the days name their chapters', async () => {
@@ -164,7 +164,7 @@ describe('a textbook', () => {
     await screen.findAllByRole('option', { name: '1 벡터' });
     submit();
     await screen.findByRole('heading', { level: 2, name: '선형대수 1회독' });
-    expect((sent[0].body as { chapters: unknown }).chapters).toEqual({
+    expect((sent[0]!.body as { chapters: unknown }).chapters).toEqual({
       textbookId: 7,
       fromContentId: null,
       toContentId: null,
@@ -182,7 +182,7 @@ describe('a textbook', () => {
     fill('Last chapter', '73');
     submit();
     await screen.findByRole('heading', { level: 2, name: '선형대수 1회독' });
-    expect((sent[0].body as { chapters: unknown }).chapters).toEqual({
+    expect((sent[0]!.body as { chapters: unknown }).chapters).toEqual({
       textbookId: 7,
       fromContentId: 72,
       toContentId: 73,
@@ -425,7 +425,7 @@ describe('adjusting the days', () => {
     fireEvent.click(days().getByLabelText('Move later days too'));
     fireEvent.submit(days().getByLabelText('Move to').closest('form')!);
     await dayCard().findByText('Moved along with the later days');
-    expect(sent[0].body).toEqual({ date: '2026-03-04', withLater: true });
+    expect(sent[0]!.body).toEqual({ date: '2026-03-04', withLater: true });
   });
 
   test('a refusal is said beside the days and keeps the move open', async () => {
@@ -457,7 +457,7 @@ describe('adjusting the days', () => {
         return { status: 204 };
       }
       if (method === 'GET')
-        return { body: detailOf(path.endsWith('/2') ? rows[0] : schedule(1, '지난 일정')) };
+        return { body: detailOf(path.endsWith('/2') ? rows[0]! : schedule(1, '지난 일정')) };
       return { body: first };
     });
     render(<Schedules today={today} />);

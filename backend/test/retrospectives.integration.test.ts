@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Retrospective = { id: number; kind: string; from: string; to: string; body: string };
 type Period = {
@@ -76,14 +76,14 @@ test(
           call(`/api/retrospectives/${kind}/${start}`, { method: 'PUT', body: { body } });
         const first = await write('weekly', '2102-03-05', '이번 주는 행렬을 끝냈다.\n- 좋았던 점');
         assert.equal(first.status, 200);
-        const saved = first.data.retrospective as Retrospective;
+        const saved = first.data['retrospective'] as Retrospective;
         assert.deepEqual(
           [saved.kind, saved.from, saved.to, saved.body],
           ['weekly', '2102-03-05', '2102-03-11', '이번 주는 행렬을 끝냈다.\n- 좋았던 점'],
         );
         // Writing the same week again edits it: still one row, same id.
         const again = await write('weekly', '2102-03-05', '고쳐 쓴 회고');
-        assert.equal((again.data.retrospective as Retrospective).id, saved.id);
+        assert.equal((again.data['retrospective'] as Retrospective).id, saved.id);
         const rows = await pool.query(
           "SELECT body FROM retrospectives WHERE kind = 'weekly' AND period_start = '2102-03-05'",
         );
@@ -100,11 +100,11 @@ test(
           [month.from, month.to, month.retrospective?.body],
           ['2102-03-01', '2102-03-31', '3월 회고'],
         );
-        assert.equal(month.summary.totalMinutes, 360);
+        assert.equal(month.summary['totalMinutes'], 360);
         assert.equal((await period('kind=monthly&date=2102-02-10')).to, '2102-02-28');
 
         const list = (
-          (await call('/api/retrospectives?limit=100')).data.retrospectives as Retrospective[]
+          (await call('/api/retrospectives?limit=100')).data['retrospectives'] as Retrospective[]
         ).filter((r) => r.from.startsWith('2102'));
         assert.deepEqual(
           list.map((r) => `${r.kind}:${r.from}`),

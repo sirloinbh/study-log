@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -36,7 +36,7 @@ test(
       });
       assert.equal(night.status, 201);
       assert.deepEqual(
-        { ...(night.data.studyLog as object), id: 0 },
+        { ...(night.data['studyLog'] as object), id: 0 },
         {
           id: 0,
           studyDate: day,
@@ -61,12 +61,12 @@ test(
         method: 'POST',
         body: { studyDate: day, startTime: '09:00', endTime: '09:45' },
       });
-      const morningLog = morning.data.studyLog as { id: number; status: string; memo: string };
+      const morningLog = morning.data['studyLog'] as { id: number; status: string; memo: string };
       assert.equal(morningLog.status, 'planned');
       assert.equal(morningLog.memo, '');
 
       const listed = await call(`/api/study-logs?date=${day}`);
-      const logs = listed.data.studyLogs as { startTime: string }[];
+      const logs = listed.data['studyLogs'] as { startTime: string }[];
       assert.deepEqual(
         logs.map((log) => log.startTime),
         ['09:00', '23:00'],
@@ -75,8 +75,8 @@ test(
 
       const recent = await call('/api/study-logs?limit=1');
       assert.equal(
-        (recent.data.studyLogs as { id: number }[])[0].id,
-        (night.data.studyLog as { id: number }).id,
+        (recent.data['studyLogs'] as { id: number }[])[0]!.id,
+        (night.data['studyLog'] as { id: number }).id,
       );
 
       const updated = await call(`/api/study-logs/${morningLog.id}`, {
@@ -90,9 +90,9 @@ test(
         },
       });
       assert.equal(updated.status, 200);
-      assert.equal((updated.data.studyLog as { durationMinutes: number }).durationMinutes, 120);
+      assert.equal((updated.data['studyLog'] as { durationMinutes: number }).durationMinutes, 120);
       const fetched = await call(`/api/study-logs/${morningLog.id}`);
-      assert.equal((fetched.data.studyLog as { memo: string }).memo, '복습');
+      assert.equal((fetched.data['studyLog'] as { memo: string }).memo, '복습');
 
       assert.equal(
         (await call(`/api/study-logs/${morningLog.id}`, { method: 'DELETE' })).status,

@@ -51,7 +51,7 @@ test('saving spins on the save button only, and stops when done', async () => {
   const save = document.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
   await waitFor(() => expect(save.disabled).toBe(true));
   expect(spinners().length).toBe(1);
-  expect(save.contains(spinners()[0])).toBe(true);
+  expect(save.contains(spinners()[0]!)).toBe(true);
   release();
   await waitFor(() => expect(spinners().length).toBe(0));
 });
@@ -63,7 +63,7 @@ test('deleting spins on the confirm button, not on save', async () => {
   const confirm = await screen.findByRole('button', { name: 'Delete' });
   fireEvent.click(confirm);
   await waitFor(() => expect(spinners().length).toBe(1));
-  expect(confirm.contains(spinners()[0])).toBe(true);
+  expect(confirm.contains(spinners()[0]!)).toBe(true);
   expect(within(confirm).getByRole('status', { name: 'Working' })).toBeTruthy();
   release();
   await waitFor(() => expect(spinners().length).toBe(0));

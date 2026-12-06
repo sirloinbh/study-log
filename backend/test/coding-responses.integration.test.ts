@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #670: the coding routes the other API tests do not call on their success path. Every answer of the coding and exercise
 // routes is also checked against its `response` schema by test/answer-check.ts.
@@ -40,7 +40,7 @@ test(
         });
         assert.equal(made.status, 201);
         expectResponse(operations, 'POST /api/coding/problems', made);
-        const id = (made.data.problem as { id: number }).id;
+        const id = (made.data['problem'] as { id: number }).id;
         const edited = await call(`/api/coding/problems/${id}`, {
           method: 'PUT',
           body: { title: 'Response check 2', url: 'https://example.com/p' },

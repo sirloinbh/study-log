@@ -34,8 +34,8 @@ export function contentExerciseRoutes(pool: Pool, extractor: Extractor) {
   // twice.
   const extracting = new Set<number>();
   const target = (params: Record<string, string>) => ({
-    textbookId: parseId(params.textbookId, 'textbook'),
-    contentId: parseId(params.contentId, 'contents entry'),
+    textbookId: parseId(params['textbookId'], 'textbook'),
+    contentId: parseId(params['contentId'], 'contents entry'),
   });
 
   router.get('/', async (req, res) => {
@@ -94,7 +94,9 @@ export function contentExerciseRoutes(pool: Pool, extractor: Extractor) {
     extracting.add(contentId);
     try {
       if (!(await receive(req, res))) return;
-      const kind = extractionKind.parse((req.body as Record<string, unknown> | undefined)?.kind);
+      const kind = extractionKind.parse(
+        (req.body as Record<string, unknown> | undefined)?.['kind'],
+      );
       const file = req.file;
       if (!file || file.size === 0) return void res.status(400).json({ error: 'Choose a file' });
       const format = detectFormat(file.buffer);
@@ -188,7 +190,7 @@ export function textbookExerciseRoutes(pool: Pool) {
   const router = Router({ mergeParams: true });
 
   router.get('/', async (req, res) => {
-    const textbookId = parseId((req.params as Record<string, string>).textbookId, 'textbook');
+    const textbookId = parseId((req.params as Record<string, string>)['textbookId'], 'textbook');
     const { contentId, important } = textbookListQuery.parse(req.query);
     const { textbook, content } = await textbookAndChapterExist(pool, textbookId, contentId);
     if (!textbook) return void res.status(404).json({ error: 'Textbook not found' });

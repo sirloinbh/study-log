@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -23,12 +23,13 @@ test(
 
     await withApi(pool, async (call) => {
       const book = (
-        (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 책` } })).data
-          .textbook as { id: number }
+        (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 책` } })).data[
+          'textbook'
+        ] as { id: number }
       ).id;
       const chapter = (
         (await call(`/api/textbooks/${book}/contents`, { method: 'POST', body: { title: '1장' } }))
-          .data.content as { id: number }
+          .data['content'] as { id: number }
       ).id;
       const exercise = (
         (
@@ -36,18 +37,18 @@ test(
             method: 'POST',
             body: { body: '문제' },
           })
-        ).data.exercise as { id: number }
+        ).data['exercise'] as { id: number }
       ).id;
       const path = `/api/exercises/${exercise}/attempts`;
 
-      assert.deepEqual((await call(path)).data.attempts, []);
+      assert.deepEqual((await call(path)).data['attempts'], []);
       const first = await call(path, {
         method: 'POST',
         body: { result: 'wrong', date: '2026-11-01', hintUsed: true, note: '막힘' },
       });
       assert.equal(first.status, 201);
       await call(path, { method: 'POST', body: { result: 'correct', date: '2026-11-05' } });
-      const list = (await call(path)).data.attempts as {
+      const list = (await call(path)).data['attempts'] as {
         id: number;
         date: string;
         result: string;
@@ -71,14 +72,14 @@ test(
       );
 
       assert.equal(
-        (await call(`/api/exercise-attempts/${list[0].id}`, { method: 'DELETE' })).status,
+        (await call(`/api/exercise-attempts/${list[0]!.id}`, { method: 'DELETE' })).status,
         204,
       );
       assert.equal(
-        (await call(`/api/exercise-attempts/${list[0].id}`, { method: 'DELETE' })).status,
+        (await call(`/api/exercise-attempts/${list[0]!.id}`, { method: 'DELETE' })).status,
         404,
       );
-      assert.equal(((await call(path)).data.attempts as unknown[]).length, 1);
+      assert.equal(((await call(path)).data['attempts'] as unknown[]).length, 1);
 
       assert.equal((await call(`/api/exercises/${exercise}`, { method: 'DELETE' })).status, 204);
       const left = await pool.query('SELECT 1 FROM exercise_attempts WHERE exercise_id = $1', [
@@ -118,13 +119,13 @@ test(
           call(`/api/exercises/${exercise}/attempts`, { method: 'POST', body });
         const mine = async (range = 'all') =>
           (
-            (await call(`/api/reviews/${range}`)).data.exerciseReviews as {
+            (await call(`/api/reviews/${range}`)).data['exerciseReviews'] as {
               exerciseId: number;
               step: number;
               dueDate: string;
             }[]
           ).filter((r) => r.exerciseId === exercise);
-        const count = async () => (await call('/api/reviews/today/count')).data.count as number;
+        const count = async () => (await call('/api/reviews/today/count')).data['count'] as number;
 
         // A clean correct attempt on a never-wrong exercise schedules nothing.
         await attempt({ result: 'correct', date: '2026-11-01' });
@@ -170,7 +171,7 @@ test(
           call(`/api/exercises/${second}/attempts`, { method: 'POST', body });
         const dueOf = async () =>
           (
-            (await call('/api/reviews/all')).data.exerciseReviews as {
+            (await call('/api/reviews/all')).data['exerciseReviews'] as {
               exerciseId: number;
               step: number;
               dueDate: string;
@@ -180,7 +181,7 @@ test(
             .map((r) => [r.step, r.dueDate]);
         const wrong = await tryOn({ result: 'wrong', date: '2026-11-23' });
         assert.deepEqual(await dueOf(), [[1, '2026-11-24']]);
-        await call(`/api/exercise-attempts/${(wrong.data.attempt as { id: number }).id}`, {
+        await call(`/api/exercise-attempts/${(wrong.data['attempt'] as { id: number }).id}`, {
           method: 'DELETE',
         });
         assert.deepEqual(await dueOf(), []);
@@ -252,7 +253,7 @@ test(
         });
 
         // After a reload the attempt lists its feedback, oldest first; the other attempt has none.
-        const list = (await call(`/api/exercises/${exercise}/attempts`)).data.attempts as {
+        const list = (await call(`/api/exercises/${exercise}/attempts`)).data['attempts'] as {
           id: number;
           feedback: { mode: string; solution: string; feedback: string; hasImage: boolean }[];
         }[];

@@ -49,7 +49,7 @@ test('unknown API paths return an English 404 JSON body', async () => {
     async (call) => {
       const { status, data } = await call('/api/does-not-exist');
       assert.equal(status, 404);
-      assert.equal(data.error, 'API not found');
+      assert.equal(data['error'], 'API not found');
     },
   );
 });
@@ -81,11 +81,11 @@ test('a 500 log line carries the request ID, time and level (#260)', async () =>
   }
   const entry = lines
     .map((line) => JSON.parse(line) as Record<string, unknown>)
-    .find((line) => line.event === 'request_error');
+    .find((line) => line['event'] === 'request_error');
   assert.ok(entry);
-  assert.equal(entry.requestId, 'req-260');
-  assert.equal(entry.level, 'error');
-  assert.equal(typeof entry.time, 'string');
+  assert.equal(entry['requestId'], 'req-260');
+  assert.equal(entry['level'], 'error');
+  assert.equal(typeof entry['time'], 'string');
 });
 
 test('a malformed path ID is a 400 naming the ID (#260)', async () => {
@@ -109,8 +109,8 @@ test('200 invalid items (the bulk maximum) give a capped validation message (#26
         body: { exercises },
       });
       assert.equal(status, 400);
-      assert.match(String(data.error), /and \d+ more$/);
-      assert.ok(String(data.error).length < 2000);
+      assert.match(String(data['error']), /and \d+ more$/);
+      assert.ok(String(data['error']).length < 2000);
     },
   );
 });

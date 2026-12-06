@@ -10,9 +10,9 @@ import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/quer
 export type AnswerPanel = {
   contentId: number;
   id: number;
-  body?: string | null;
-  error?: string;
-  draft?: string;
+  body?: string | null | undefined;
+  error?: string | undefined;
+  draft?: string | undefined;
 };
 
 // The answer panel's state: opening it loads the answer, and only the panel it was loaded for is

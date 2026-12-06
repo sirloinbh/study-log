@@ -18,7 +18,7 @@ type PdfDoc = {
 type PdfStandIn = {
   doc: PdfDoc;
   seen: { opened: number[]; destroyed: number };
-  GlobalWorkerOptions: { workerSrc?: string };
+  GlobalWorkerOptions: { workerSrc?: string | undefined };
 };
 const pdf = vi.hoisted<PdfStandIn>(() => ({
   doc: { outline: null },
@@ -73,13 +73,13 @@ type Tree = {
 
 type Options = {
   // DELETE answers this error instead of deleting.
-  rejectDelete?: { status: number; error: string };
+  rejectDelete?: { status: number; error: string } | undefined;
   // PUT /order answers this error instead of reordering.
-  rejectOrder?: { status: number; error: string };
+  rejectOrder?: { status: number; error: string } | undefined;
   // Every GET after the first waits for this promise.
   holdReload?: Promise<void>;
   // POST /bulk answers this error instead of adding.
-  rejectBulk?: { status: number; error: string };
+  rejectBulk?: { status: number; error: string } | undefined;
 };
 
 // In-memory /api/textbooks/:id/contents on the shared fake, with the API's ordering rules. It is a
@@ -119,7 +119,7 @@ function serve(initial: Row[] = [], options: Options = {}) {
         const row = {
           id: nextId++,
           textbookId,
-          parentId: entry.level ? path[entry.level - 1] : null,
+          parentId: entry.level ? (path[entry.level - 1] ?? null) : null,
           number: entry.number,
           title: entry.title,
         };
@@ -152,12 +152,12 @@ function serve(initial: Row[] = [], options: Options = {}) {
     const index = rows.findIndex((row) => row.id === Number(target));
     if (index < 0) return { status: 404, body: { error: 'Contents entry not found' } };
     if (method === 'PUT') {
-      rows[index] = { ...rows[index], number: body.number, title: body.title };
+      rows[index] = { ...rows[index]!, number: body.number, title: body.title };
       return { body: { content: rows[index] } };
     }
     if (options.rejectDelete)
       return { status: options.rejectDelete.status, body: { error: options.rejectDelete.error } };
-    const gone = new Set([rows[index].id]);
+    const gone = new Set([rows[index]!.id]);
     for (const row of rows) if (row.parentId !== null && gone.has(row.parentId)) gone.add(row.id);
     rows.splice(0, rows.length, ...rows.filter((row) => !gone.has(row.id)));
     return { status: 204 };
@@ -276,7 +276,7 @@ test('adding a chapter and a section posts them and reloads the tree', async () 
   fill('Contents title', '덧셈');
   saveEditor();
   await waitFor(() => expect(treeShape()).toBe('1 벡터[1.1 덧셈]'));
-  expect(calls(api, 'POST')[1].body).toEqual({ number: '1.1', title: '덧셈', parentId: 100 });
+  expect(calls(api, 'POST')[1]!.body).toEqual({ number: '1.1', title: '덧셈', parentId: 100 });
 });
 
 test('editing an entry saves its number and title with PUT', async () => {
@@ -373,7 +373,7 @@ test('switching textbooks closes an open editor of the previous one', async () =
 });
 
 test('row buttons name the entry they act on', async () => {
-  serve([outline[4]]);
+  serve([outline[4]!]);
   await openBook(2);
   const labels = within(card())
     .getAllByRole('button')

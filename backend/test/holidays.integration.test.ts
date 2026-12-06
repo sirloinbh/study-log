@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { type Holiday, HolidayError, loadHolidays } from '../src/holidays.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #33. Requires a dedicated test DB with database/migrations applied. Years 2190 to 2193 belong to
 // this test alone.
@@ -76,13 +76,13 @@ test('holidays are kept per year and read again as the rules say', { skip: !url 
     const kept = await pool.query('SELECT 1 FROM holidays WHERE holiday_date = $1', ['2190-05-06']);
     assert.equal(kept.rows.length, 1);
     assert.equal(errors.mock.callCount(), 2);
-    assert.match(String(errors.mock.calls[0].arguments[0]), /holiday_refresh_failed/);
+    assert.match(String(errors.mock.calls[0]!.arguments[0]), /holiday_refresh_failed/);
     // An unexpected failure is not reported as an empty answer.
     answer = () => {
       throw new Error('secret in a message');
     };
     await load(2190, 2190, later(30));
-    const logged = String(errors.mock.calls[2].arguments[0]);
+    const logged = String(errors.mock.calls[2]!.arguments[0]);
     assert.match(logged, /unexpected failure/);
     assert.doesNotMatch(logged, /secret/);
     // Still stale, so the next schedule tries again.

@@ -33,7 +33,7 @@ export type CalendarSettings = {
 // Read per request, so the values can be set after start.
 export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): CalendarSettings {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, GOOGLE_REDIRECT_URI: redirect } = env;
-  const tokenKey = parseKey(env.CALENDAR_TOKEN_KEY);
+  const tokenKey = parseKey(env['CALENDAR_TOKEN_KEY']);
   return {
     tokenKey,
     config:

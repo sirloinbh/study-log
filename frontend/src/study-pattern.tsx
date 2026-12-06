@@ -34,9 +34,9 @@ export function StudyPattern({ from, to }: { from: string; to: string }) {
         <>
           <p className="m-0 mb-3">
             You study most at <strong>{hourLabel(pattern.topHour)}</strong> (
-            {formatMinutes(pattern.byHour[pattern.topHour])}), and on{' '}
+            {formatMinutes(pattern.byHour[pattern.topHour] ?? 0)}), and on{' '}
             <strong>{weekdayNames[pattern.topWeekday]}</strong> (
-            {formatMinutes(pattern.byWeekday[pattern.topWeekday])}).
+            {formatMinutes(pattern.byWeekday[pattern.topWeekday] ?? 0)}).
           </p>
           <div className="mb-4 grid gap-1" aria-label="Study time by weekday">
             {pattern.byWeekday.map((minutes, day) => (

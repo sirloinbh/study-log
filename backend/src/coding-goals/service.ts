@@ -101,7 +101,7 @@ export async function plan(db: Db, name: string, mapped: Mapped) {
 // Does the import inside the caller's transaction. `audit` writes the one audit row, with counts only.
 export async function importGoals(
   db: Db,
-  input: { name: string; targetDate?: string; mapped: Mapped },
+  input: { name: string; targetDate?: string | undefined; mapped: Mapped },
   audit: (
     action: 'create' | 'update',
     listId: number,

@@ -115,8 +115,9 @@ const romans: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
 export function parseLevel(text: string): number | null {
   const match = text.trim().match(/^(.*?)\s*([1-5]|[iIvV]{1,3})$/);
   if (!match) return null;
-  const tier = tierNames[match[1].trim().toLowerCase()];
-  const rank = /^\d$/.test(match[2]) ? Number(match[2]) : romans[match[2].toLowerCase()];
+  const [, name = '', rankText = ''] = match;
+  const tier = tierNames[name.trim().toLowerCase()];
+  const rank = /^\d$/.test(rankText) ? Number(rankText) : romans[rankText.toLowerCase()];
   if (tier === undefined || rank === undefined || rank < 1 || rank > 5) return null;
   return tier * 5 + (6 - rank);
 }
@@ -124,11 +125,13 @@ export function parseLevel(text: string): number | null {
 // A problem link of a site the app knows.
 export function problemFromUrl(text: string): { site: CodingSite; problemKey: string } | undefined {
   const baekjoon = text.match(/^https?:\/\/(?:www\.)?acmicpc\.net\/problem\/([1-9]\d{0,6})\/?$/i);
-  if (baekjoon) return { site: 'baekjoon', problemKey: baekjoon[1] };
+  const [, baekjoonKey] = baekjoon ?? [];
+  if (baekjoonKey !== undefined) return { site: 'baekjoon', problemKey: baekjoonKey };
   const leetcode = text.match(
     /^https?:\/\/(?:www\.)?leetcode\.(?:com|cn)\/problems\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/.*)?$/i,
   );
-  if (leetcode) return { site: 'leetcode', problemKey: leetcode[1].toLowerCase() };
+  const [, leetcodeKey] = leetcode ?? [];
+  if (leetcodeKey !== undefined) return { site: 'leetcode', problemKey: leetcodeKey.toLowerCase() };
   return undefined;
 }
 

@@ -27,7 +27,7 @@ test('every sheet is read as rows of text, with numbers, dates, formulas and ric
     sheets.map((sheet) => sheet.name),
     ['문제목록', '단계별요약'],
   );
-  const rows = sheets[0].rows;
+  const rows = sheets[0]!.rows;
   assert.deepEqual(rows[0], ['순서', '문제 번호', '문제 제목', '난이도', '풀이 날짜', '메모']);
   assert.deepEqual(rows[1], ['1', '2557', 'Hello World', '브론즈 5', '2026-11-03', 'ok']);
   assert.deepEqual(rows[2], ['2', '1000', 'A+B', '브론즈 5', '', '4']);
@@ -65,10 +65,10 @@ test('a read sheet maps to items like the sample file', async () => {
     ]);
   });
   const [sheet] = await readWorkbook(file);
-  const mapped = mapRows(sheet.rows, guessMapping(sheet.rows[0]), 'baekjoon');
+  const mapped = mapRows(sheet!.rows, guessMapping(sheet!.rows[0]!), 'baekjoon');
   assert.equal(mapped.skipped.length, 0);
-  assert.equal(mapped.items[0].problemKey, '2557');
-  assert.deepEqual(mapped.items[0].attempt, { result: 'solved', date: '2026-11-03', notes: '' });
+  assert.equal(mapped.items[0]!.problemKey, '2557');
+  assert.deepEqual(mapped.items[0]!.attempt, { result: 'solved', date: '2026-11-03', notes: '' });
 });
 
 test('cell values of every kind give text, and errors give nothing', () => {

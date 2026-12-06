@@ -25,7 +25,7 @@ test('invalid attempts are rejected with English messages before touching the DB
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/exercises/1/attempts', { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
     for (const path of ['/api/exercises/0/attempts', '/api/exercise-attempts/abc']) {
       const { status } = await call(path, { method: path.includes('abc') ? 'DELETE' : 'GET' });
@@ -71,6 +71,6 @@ test('the wrong-exercise list is gone: /api/exercises/wrong is read as an exerci
     // Without its own route the path falls to /api/exercises/:id, which refuses "wrong" as an id.
     const { status, data } = await call('/api/exercises/wrong');
     assert.equal(status, 400);
-    assert.equal(data.exercises, undefined);
+    assert.equal(data['exercises'], undefined);
   });
 });

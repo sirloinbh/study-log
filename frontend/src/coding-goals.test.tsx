@@ -137,12 +137,12 @@ describe('goal list import', () => {
     );
     const sent = api.requests.filter((r) => r.path === '/api/coding/goals/import');
     expect(sent).toHaveLength(2);
-    expect(sent[0].form?.get('dryRun')).toBe('1');
-    expect(sent[1].form?.get('dryRun')).toBeNull();
-    expect(sent[1].form?.get('sheet')).toBe('문제목록');
-    expect(sent[1].form?.get('site')).toBe('baekjoon');
-    expect(sent[1].form?.get('targetDate')).toBe('2027-03-01');
-    expect(JSON.parse(String(sent[1].form?.get('mapping')))).toEqual({
+    expect(sent[0]!.form?.get('dryRun')).toBe('1');
+    expect(sent[1]!.form?.get('dryRun')).toBeNull();
+    expect(sent[1]!.form?.get('sheet')).toBe('문제목록');
+    expect(sent[1]!.form?.get('site')).toBe('baekjoon');
+    expect(sent[1]!.form?.get('targetDate')).toBe('2027-03-01');
+    expect(JSON.parse(String(sent[1]!.form?.get('mapping')))).toEqual({
       order: 0,
       key: 1,
       title: 2,

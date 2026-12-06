@@ -61,7 +61,10 @@ export function StudyGoal() {
             </div>
           )}
           <div className="mt-3">
-            <Streak days={goal.streakDays} best={goal.bestStreakDays} />
+            <Streak
+              days={goal.streakDays}
+              {...(goal.bestStreakDays === undefined ? {} : { best: goal.bestStreakDays })}
+            />
           </div>
         </>
       )}
@@ -77,7 +80,10 @@ export function StudyStreak() {
   if (!goal) return null;
   return (
     <div className="mb-3" data-study-streak>
-      <Streak days={goal.streakDays} best={goal.bestStreakDays} />
+      <Streak
+        days={goal.streakDays}
+        {...(goal.bestStreakDays === undefined ? {} : { best: goal.bestStreakDays })}
+      />
     </div>
   );
 }

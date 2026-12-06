@@ -29,7 +29,7 @@ export function StudyHistory({
 }: {
   today: string;
   // A status to show on arrival, such as "Updated" after saving an edit on the Study log page.
-  notice?: string;
+  notice?: string | undefined;
   onEdit: (id: number) => void;
 }) {
   const [notice, setNotice] = useState<Notice>(

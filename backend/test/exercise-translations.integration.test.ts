@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { TranslationError, type TranslationSource } from '../src/translation.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Translation = {
   body: string;
@@ -52,7 +52,7 @@ test(
       async (call) => {
         const book = (
           (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 선형대수` } }))
-            .data.textbook as { id: number }
+            .data['textbook'] as { id: number }
         ).id;
         const content = (
           (
@@ -60,7 +60,7 @@ test(
               method: 'POST',
               body: { title: 'Matrices' },
             })
-          ).data.content as { id: number }
+          ).data['content'] as { id: number }
         ).id;
         const exercise = (
           (
@@ -68,10 +68,10 @@ test(
               method: 'POST',
               body: { number: '1', body: 'Find the inverse of $A$.\n  (a) 2x2' },
             })
-          ).data.exercise as { id: number }
+          ).data['exercise'] as { id: number }
         ).id;
         const path = `/api/exercises/${exercise}/translation`;
-        const read = async () => (await call(path)).data.translation as Translation | null;
+        const read = async () => (await call(path)).data['translation'] as Translation | null;
 
         assert.equal(await read(), null, 'nothing translated yet');
 
@@ -83,7 +83,7 @@ test(
           headers: { 'x-request-id': 'req-248' },
         });
         assert.equal(first.status, 200);
-        const made = first.data.translation as Translation;
+        const made = first.data['translation'] as Translation;
         assert.deepEqual(
           [made.body, made.answer, made.model, made.stale],
           ['번역: Find the inverse of $A$.\n  (a) 2x2', null, 'claude-sonnet-5-5', false],
@@ -99,8 +99,9 @@ test(
           body: { body: '$A^{-1}$' },
         });
         assert.equal((await read())?.stale, true);
-        const again = (await call(path, { method: 'POST', body: {} })).data
-          .translation as Translation;
+        const again = (await call(path, { method: 'POST', body: {} })).data[
+          'translation'
+        ] as Translation;
         assert.deepEqual([again.answer, again.stale], ['번역: $A^{-1}$', false]);
         const rows = await pool.query(
           'SELECT count(*)::int AS n FROM exercise_translations WHERE exercise_id = $1',

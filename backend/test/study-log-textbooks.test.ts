@@ -52,15 +52,15 @@ test('textbook and chapter references are checked in English before touching the
         ['POST', '/api/study-logs'],
         ['PUT', '/api/study-logs/1'],
       ]) {
-        const { status, data } = await call(path, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body)}`);
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
     }
     for (const id of ['0', 'abc', '1e3']) {
       const { status, data } = await call(`/api/study-logs?textbookId=${id}`);
       assert.equal(status, 400, id);
-      assert.match(String(data.error), /Invalid textbook ID/);
+      assert.match(String(data['error']), /Invalid textbook ID/);
     }
   });
 });
@@ -70,17 +70,17 @@ test('a missing textbook or chapter of another textbook answers an English 400',
     ['study_logs_textbook_fkey', 'Textbook not found'],
     ['study_logs_content_fkey', 'Contents entry not found'],
   ]) {
-    await withApi(foreignKeyPool(constraint), async (call) => {
+    await withApi(foreignKeyPool(constraint!), async (call) => {
       for (const [method, path] of [
         ['POST', '/api/study-logs'],
         ['PUT', '/api/study-logs/1'],
       ]) {
-        const { status, data } = await call(path, {
-          method,
+        const { status, data } = await call(path!, {
+          method: method!,
           body: { ...valid, textbookId: 1, contentId: 2 },
         });
         assert.equal(status, 400, `${method} ${constraint}`);
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
     });
   }
@@ -91,7 +91,7 @@ test('a textbook or chapter that study logs point to cannot be deleted', async (
     const book = await call('/api/textbooks/1', { method: 'DELETE' });
     assert.equal(book.status, 409);
     assert.equal(
-      book.data.error,
+      book.data['error'],
       'A textbook with a study log or schedule attached cannot be deleted',
     );
   });
@@ -99,7 +99,7 @@ test('a textbook or chapter that study logs point to cannot be deleted', async (
     const chapter = await call('/api/textbooks/1/contents/2', { method: 'DELETE' });
     assert.equal(chapter.status, 409);
     assert.equal(
-      chapter.data.error,
+      chapter.data['error'],
       'A contents entry with a study log or schedule attached cannot be deleted',
     );
   });

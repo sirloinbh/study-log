@@ -6,6 +6,7 @@ import { auditChange } from './audit-log.js';
 import { calendarDate } from './dates.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { syncFirstReview } from './reviews.js';
+import { firstRow } from './rows.js';
 import { inTransaction, likePattern } from './sql.js';
 import { parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -262,13 +263,14 @@ export function studyLogRoutes(pool: Pool) {
               log.studyType,
             ],
           );
-          await syncFirstReview(client, rows[0].id, undefined, log);
-          await auditChange(req, res, client, 'create', 'study_log', rows[0].id, {
+          const saved = firstRow(rows);
+          await syncFirstReview(client, saved.id, undefined, log);
+          await auditChange(req, res, client, 'create', 'study_log', saved.id, {
             studyDate: log.studyDate,
             status: log.status,
             textbookId: log.textbookId,
           });
-          return readOne(client, rows[0].id, log);
+          return readOne(client, saved.id, log);
         }),
       ),
     );

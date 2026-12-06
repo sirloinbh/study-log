@@ -29,8 +29,8 @@ export type KeySentenceSource = {
     { bytes: Buffer; type: 'application/pdf' | 'image/jpeg' | 'image/png' } | { text: string };
   // "3.2 Eigenvalues", so the model knows what the section is about.
   section: string;
-  signal?: AbortSignal;
-  requestId?: string;
+  signal?: AbortSignal | undefined;
+  requestId?: string | undefined;
 };
 export type KeySentences = { sentences: KeySentence[]; model: string };
 export type KeySentenceFinder = (source: KeySentenceSource) => Promise<KeySentences>;
@@ -176,8 +176,8 @@ export function keySentenceRoutes(pool: Pool, finder: KeySentenceFinder) {
     if (!req.is('multipart/form-data'))
       return void res.status(415).json({ error: 'Send the section as multipart/form-data' });
     const params: Record<string, string> = req.params;
-    const textbookId = parseId(params.textbookId, 'textbook');
-    const contentId = parseId(params.contentId, 'contents entry');
+    const textbookId = parseId(params['textbookId'], 'textbook');
+    const contentId = parseId(params['contentId'], 'contents entry');
     const { rows } = await pool.query<{ number: string; title: string }>(
       'SELECT number, title FROM textbook_contents WHERE id = $1 AND textbook_id = $2',
       [contentId, textbookId],
@@ -194,7 +194,7 @@ export function keySentenceRoutes(pool: Pool, finder: KeySentenceFinder) {
     reading.add(contentId);
     try {
       if (!(await receive(req, res))) return;
-      const pasted = (req.body as Record<string, unknown> | undefined)?.text;
+      const pasted = (req.body as Record<string, unknown> | undefined)?.['text'];
       let material: KeySentenceSource['material'];
       if (req.file && req.file.size > 0) {
         const format = detectFormat(req.file.buffer);

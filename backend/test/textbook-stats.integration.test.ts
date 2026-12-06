@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { holdExactTotalsLock, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Book = { id: number; title: string; completedChapters: number; totalChapters: number };
 type Totals = {
@@ -51,7 +51,7 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
     async (call) => {
       const book = async (title: string, chapters: number) => {
         const made = await call('/api/textbooks', { method: 'POST', body: { title } });
-        const id = (made.data.textbook as { id: number }).id;
+        const id = (made.data['textbook'] as { id: number }).id;
         books.push(id);
         const ids: number[] = [];
         for (let number = 1; number <= chapters; number++) {
@@ -59,7 +59,7 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
             method: 'POST',
             body: { title: `${number}장` },
           });
-          ids.push((content.data.content as { id: number }).id);
+          ids.push((content.data['content'] as { id: number }).id);
         }
         return { id, chapters: ids };
       };
@@ -100,18 +100,18 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
       await t.test('a chapter is done by a done log on it or on a section under it', async () => {
         assert.equal(row(await stats(), math.id)?.completedChapters, 0);
         assert.equal(row(await stats(), math.id)?.totalChapters, 3);
-        await log(math.id, math.chapters[0], 'done');
+        await log(math.id, math.chapters[0]!, 'done');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // Two done logs on one chapter count once.
-        await log(math.id, math.chapters[0], 'done');
+        await log(math.id, math.chapters[0]!, 'done');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // A log not done does not count.
-        await log(math.id, math.chapters[1], 'planned');
-        await log(math.id, math.chapters[1], 'in_progress');
-        await log(math.id, math.chapters[1], 'stopped');
+        await log(math.id, math.chapters[1]!, 'planned');
+        await log(math.id, math.chapters[1]!, 'in_progress');
+        await log(math.id, math.chapters[1]!, 'stopped');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // Done on a date still to come does not count yet, as in the other statistics.
-        await log(math.id, math.chapters[2], 'done', '8050-03-02');
+        await log(math.id, math.chapters[2]!, 'done', '8050-03-02');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         today = '8050-03-02';
         assert.equal(row(await stats(), math.id)?.completedChapters, 2);
@@ -121,12 +121,12 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
           method: 'POST',
           body: { parentId: math.chapters[1], title: '2.1' },
         });
-        const sectionId = (section.data.content as { id: number }).id;
+        const sectionId = (section.data['content'] as { id: number }).id;
         const deep = await call(`/api/textbooks/${math.id}/contents`, {
           method: 'POST',
           body: { parentId: sectionId, title: '2.1.1' },
         });
-        await log(math.id, (deep.data.content as { id: number }).id, 'done');
+        await log(math.id, (deep.data['content'] as { id: number }).id, 'done');
         const after = row(await stats(), math.id);
         assert.equal(after?.completedChapters, 2);
         assert.equal(after?.totalChapters, 3);
@@ -178,14 +178,14 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
         // Day 1 is due today and not late yet, so nothing counts.
         assert.equal((await stats()).schedule.dueDays, 0);
         // Done on the day: on time.
-        await complete(items[0].id);
+        await complete(items[0]!.id);
         let { schedule: totals } = await stats();
         assert.deepEqual(
           [totals.dueDays, totals.onTimeDays, totals.adherenceRate, totals.achievementRate],
           [1, 1, 100, 100],
         );
         // A day ahead of plan done early: not due yet, so not counted before its date.
-        await complete(items[1].id);
+        await complete(items[1]!.id);
         totals = (await stats()).schedule;
         assert.equal(totals.dueDays, 1);
         assert.equal(totals.plannedMinutes, 60);
@@ -209,7 +209,7 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
         assert.equal(totals.achievementRate, 66);
 
         // Done late: achieved now, but not on time.
-        await complete(items[2].id);
+        await complete(items[2]!.id);
         totals = (await stats()).schedule;
         assert.equal(totals.achievedMinutes, 180);
         assert.equal(totals.achievementRate, 100);
@@ -231,7 +231,7 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
           },
         });
         const { schedule, items } = made.data as unknown as Detail;
-        const moved = await call(`/api/schedules/${schedule.id}/items/${items[0].id}/date`, {
+        const moved = await call(`/api/schedules/${schedule.id}/items/${items[0]!.id}/date`, {
           method: 'PUT',
           body: { date: '8050-04-20' },
         });
@@ -259,7 +259,7 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
           },
         });
         const { schedule, items } = made.data as unknown as Detail;
-        const path = `/api/schedules/${schedule.id}/items/${items[0].id}`;
+        const path = `/api/schedules/${schedule.id}/items/${items[0]!.id}`;
         await call(`${path}/complete`, { method: 'POST' });
         assert.deepEqual(
           (({ dueDays, onTimeDays }) => [dueDays, onTimeDays])((await stats(empty2.id)).schedule),
@@ -295,11 +295,11 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
         for (const query of ['textbookId=abc', 'textbookId=', 'textbookId=1&textbookId=2']) {
           const wrong = await call(`/api/stats/textbooks?${query}`);
           assert.equal(wrong.status, 400, query);
-          assert.match(String(wrong.data.error), /Invalid textbook ID/);
+          assert.match(String(wrong.data['error']), /Invalid textbook ID/);
         }
         const none = await call('/api/stats/textbooks?textbookId=999999999999');
         assert.equal(none.status, 404);
-        assert.match(String(none.data.error), /Textbook not found/);
+        assert.match(String(none.data['error']), /Textbook not found/);
       });
     },
     {

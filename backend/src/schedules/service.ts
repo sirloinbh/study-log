@@ -100,9 +100,11 @@ export async function createSchedule(
       items.map((item) => item.targetMinutes),
       chapterIds.length,
     );
-    const pairs = days.flatMap((chapters, day) =>
-      chapters.map((chapter) => [idOfDate.get(items[day].date), chapterIds[chapter], chapter]),
-    );
+    const pairs = days.flatMap((chapters, day) => {
+      const date = items[day]?.date;
+      const itemId = date === undefined ? undefined : idOfDate.get(date);
+      return chapters.map((chapter) => [itemId, chapterIds[chapter], chapter]);
+    });
     await insertItemContents(client, input.chapters.textbookId, pairs);
   }
   await audit(id);

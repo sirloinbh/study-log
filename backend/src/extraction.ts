@@ -12,9 +12,9 @@ export type ExtractionSource = {
   type: 'application/pdf' | 'image/jpeg' | 'image/png';
   kind: ExtractionKind;
   // Aborts the call when the request that asked for it is gone.
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   // Written to the usage log line (#245) when the caller has it.
-  requestId?: string;
+  requestId?: string | undefined;
 };
 // `body` is empty for answers read from an answers-only file.
 export type ExtractedItem = { number: string; body: string; answer: string | null };

@@ -104,7 +104,7 @@ export function Reviews({ undoMs = defaultUndoMs }: { undoMs?: number } = {}) {
       const item = document.activeElement?.closest<HTMLElement>('[data-review-id]');
       if (!item) return void load();
       void load().then((reviews) => {
-        const gone = reviews?.every((review) => String(review.id) !== item.dataset.reviewId);
+        const gone = reviews?.every((review) => String(review.id) !== item.dataset['reviewId']);
         // Unless focus has moved on to another control meanwhile. Nothing focused is not that: the
         // list may have rendered already and removed the control.
         const active = document.activeElement;

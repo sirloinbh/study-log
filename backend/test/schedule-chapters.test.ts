@@ -70,7 +70,9 @@ test('every chapter appears, in order, and the last ends on the last day', () =>
       seen,
       Array.from({ length: chapters }, (_, index) => index),
     );
-    assert.ok(days.flat().every((chapter, index, all) => index === 0 || chapter >= all[index - 1]));
+    assert.ok(
+      days.flat().every((chapter, index, all) => index === 0 || chapter >= all[index - 1]!),
+    );
     assert.equal(days.at(-1)?.at(-1), chapters - 1);
     assert.ok(days.every((chapters) => chapters.length > 0));
   }

@@ -58,15 +58,15 @@ test('pasted text goes to Claude fenced as material, and the sentences come back
     ],
     model: extractionModel,
   });
-  assert.equal(sent[0].model, extractionModel);
-  const text = sent[0].messages[0].content[0].text as string;
+  assert.equal(sent[0]!.model, extractionModel);
+  const text = sent[0]!.messages[0]!.content[0]!.text as string;
   assert.ok(text.includes("2.1 Vector 'spaces'"), 'the section title is in the task');
   assert.equal(text.split('</material>').length, 2, 'pasted text cannot close the fence');
   assert.match(
-    sent[0].system,
+    sent[0]!.system,
     /definitions, theorems and properties, key claims and summaries, and formulas/,
   );
-  assert.equal(sent[0].output_config.format.type, 'json_schema');
+  assert.equal(sent[0]!.output_config.format.type, 'json_schema');
 });
 
 test('pages go to Claude as a document or an image (#552)', async () => {
@@ -79,9 +79,9 @@ test('pages go to Claude as a document or an image (#552)', async () => {
     [],
   );
   await find({ material: { bytes: png, type: 'image/png' }, section: 'x' });
-  assert.equal(sent[0].messages[0].content[0].type, 'document');
-  assert.equal(sent[0].messages[0].content[0].source.data, pdf.toString('base64'));
-  assert.equal(sent[1].messages[0].content[0].type, 'image');
+  assert.equal(sent[0]!.messages[0]!.content[0]!.type, 'document');
+  assert.equal(sent[0]!.messages[0]!.content[0]!.source.data, pdf.toString('base64'));
+  assert.equal(sent[1]!.messages[0]!.content[0]!.type, 'image');
 });
 
 test('an unreadable result, a refusal, a cut-off reply and too many sentences are errors (#552)', async () => {

@@ -32,9 +32,9 @@ test('invalid textbooks are rejected with English messages before touching the D
         ['POST', '/api/textbooks'],
         ['PUT', '/api/textbooks/1'],
       ]) {
-        const { status, data } = await call(path, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body)}`);
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
     }
   });
@@ -50,11 +50,11 @@ test('textbook bodies that are not a JSON object are rejected in English before 
       const path = init.method === 'PUT' ? '/api/textbooks/1' : '/api/textbooks';
       const { status, data } = await call(path, init);
       assert.equal(status, 400, JSON.stringify(init));
-      assert.equal(data.error, 'Send the textbook as a JSON object');
+      assert.equal(data['error'], 'Send the textbook as a JSON object');
     }
     const malformed = await call('/api/textbooks', { method: 'POST', rawBody: '{"title":' });
     assert.equal(malformed.status, 400);
-    assert.equal(malformed.data.error, 'Request body is not valid JSON');
+    assert.equal(malformed.data['error'], 'Request body is not valid JSON');
   });
 });
 
@@ -68,7 +68,7 @@ test('textbook ids that are not plain positive integers are rejected before touc
       ]) {
         const { status, data } = await call(`/api/textbooks/${id}`, init);
         assert.equal(status, 400, `${id} ${JSON.stringify(init)}`);
-        assert.match(String(data.error), /Invalid textbook ID/);
+        assert.match(String(data['error']), /Invalid textbook ID/);
       }
     }
   });
@@ -79,7 +79,7 @@ test('missing textbooks answer an English 404 for read, update and delete', asyn
     for (const init of [{}, { method: 'PUT', body: { title: '미적분학' } }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/textbooks/999', init);
       assert.equal(status, 404);
-      assert.equal(data.error, 'Textbook not found');
+      assert.equal(data['error'], 'Textbook not found');
     }
   });
 });
@@ -112,7 +112,7 @@ test('a NUL character in the input is an English 400, not a logged server error'
         body: { title: 'a\u0000b' },
       });
       assert.equal(status, 400);
-      assert.equal(data.error, 'Input contains a character that is not allowed (NUL)');
+      assert.equal(data['error'], 'Input contains a character that is not allowed (NUL)');
     });
   } finally {
     console.error = original;

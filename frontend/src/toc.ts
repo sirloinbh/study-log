@@ -85,7 +85,7 @@ export function parseToc(text: string): TocEntry[] {
       else rank = [...seen].reverse().find((s) => s.indent <= indent)?.rank ?? top;
     }
     seen.push({ rank, indent });
-    while (open.length && open[open.length - 1].rank >= rank) open.pop();
+    for (let tail = open.at(-1); tail && tail.rank >= rank; tail = open.at(-1)) open.pop();
     open.push({ rank, indent });
     entries.push({ line: index + 1, level: open.length - 1, number, title });
   });

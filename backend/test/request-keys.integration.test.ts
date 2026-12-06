@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import type { HolidayFetcher } from '../src/holidays.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 const keyOf = (n: number) => `00000000-0000-4000-8000-${String(582000 + n).padStart(12, '0')}`;
 
@@ -80,10 +80,12 @@ test(
         });
 
         await t.test('an exercise', async () => {
-          const book = (await send('/api/textbooks', { title: '[통합테스트 멱등성]' })).data
-            .textbook as { id: number };
-          const chapter = (await send(`/api/textbooks/${book.id}/contents`, { title: '1장' })).data
-            .content as { id: number };
+          const book = (await send('/api/textbooks', { title: '[통합테스트 멱등성]' })).data[
+            'textbook'
+          ] as { id: number };
+          const chapter = (await send(`/api/textbooks/${book.id}/contents`, { title: '1장' })).data[
+            'content'
+          ] as { id: number };
           const path = `/api/textbooks/${book.id}/contents/${chapter.id}/exercises`;
           const exercise = { number: '1', body: 'Prove it.', important: false };
           const first = await send(path, exercise, 2);

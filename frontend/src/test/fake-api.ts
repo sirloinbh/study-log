@@ -48,7 +48,7 @@ afterEach(() => {
   }
 });
 
-const pathname = (path: string) => path.split('?')[0];
+const pathname = (path: string) => path.split('?')[0] ?? path;
 
 function toHandler(source: Handler | Routes): Handler {
   if (typeof source === 'function') return source;

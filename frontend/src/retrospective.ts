@@ -38,7 +38,7 @@ export const retrospectiveLimit = 20000;
 // A date in the period `delta` periods away from the one starting at `from`.
 export function shiftPeriod(kind: RetrospectiveKind, from: string, delta: number) {
   if (kind === 'weekly') return addDays(from, 7 * delta);
-  const [year, month] = from.split('-').map(Number);
+  const [year = 0, month = 1] = from.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 10);
 }
 

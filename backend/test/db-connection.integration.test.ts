@@ -7,7 +7,7 @@ import { connectPool } from '../src/pool.js';
 import { inTransaction } from '../src/sql.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -49,8 +49,8 @@ test('losing database connections never ends the process', { skip: !url }, async
     const entries = logged.filter((line) => line.includes('db_connection_error'));
     assert.equal(entries.length, 1, logged.join('\n'));
     // Only these two fields, so nothing about the connection can reach the log with it.
-    assert.deepEqual(Object.keys(JSON.parse(entries[0]) as object), ['event', 'message']);
-    assert.ok(!entries[0].includes(url!), 'the log does not repeat the connection string');
+    assert.deepEqual(Object.keys(JSON.parse(entries[0]!) as object), ['event', 'message']);
+    assert.ok(!entries[0]!.includes(url!), 'the log does not repeat the connection string');
   });
 
   await t.test('a connection lost between queries of a transaction: it rejects', async () => {
@@ -72,7 +72,7 @@ test('losing database connections never ends the process', { skip: !url }, async
       });
       // console.error is captured above, so a failure here shows what the server logged.
       assert.equal(created.status, 201, logged.join('\n'));
-      const { id } = created.data.studyLog as { id: number };
+      const { id } = created.data['studyLog'] as { id: number };
 
       // The save waits on this row lock, so its connection can be found and ended mid-request.
       const holder = await admin.connect();
@@ -97,7 +97,7 @@ test('losing database connections never ends the process', { skip: !url }, async
         await kill(waiting);
         const { status, data } = await saving;
         assert.equal(status, 500);
-        assert.equal(data.error, 'Server error');
+        assert.equal(data['error'], 'Server error');
       } finally {
         await holder.query('ROLLBACK');
         holder.release();
@@ -105,7 +105,7 @@ test('losing database connections never ends the process', { skip: !url }, async
 
       const after = await call(`/api/study-logs/${id}`);
       assert.equal(after.status, 200);
-      assert.equal((after.data.studyLog as { studyDate: string }).studyDate, `${year}-01-01`);
+      assert.equal((after.data['studyLog'] as { studyDate: string }).studyDate, `${year}-01-01`);
       assert.equal((await call('/api/health')).status, 200);
     });
   });

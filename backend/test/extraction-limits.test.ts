@@ -86,7 +86,7 @@ test('a PDF over the page limit is refused before the extractor is called (#267)
         headers: app,
       });
       assert.deepEqual(
-        [over.status, over.data.error],
+        [over.status, over.data['error']],
         [
           400,
           `The PDF has ${maxExtractionPages + 1} pages. Read at most ${maxExtractionPages} pages at once`,

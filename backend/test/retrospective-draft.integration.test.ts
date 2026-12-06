@@ -9,7 +9,7 @@ import { DraftError } from '../src/retrospective-draft.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #362. Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without
 // it. Uses the week of Sunday 2093-05-03, apart from the dates other files use.
@@ -61,7 +61,7 @@ test("a draft is built from the period's records and is not saved", { skip: !url
       const empty = await draft();
       expectResponse(operations, 'POST /api/retrospectives/:kind/:start/draft', empty);
       assert.equal(empty.status, 400);
-      assert.match(String(empty.data.error), /no study logs in this period/);
+      assert.match(String(empty.data['error']), /no study logs in this period/);
       assert.equal(seen.length, 0);
 
       await add('2093-05-04', 'done', 'limits');
@@ -73,9 +73,12 @@ test("a draft is built from the period's records and is not saved", { skip: !url
       assert.equal(ok.status, 200);
       assert.deepEqual(ok.data, { draft: 'Draft text', model: 'claude-sonnet-5-5' });
       const [input] = seen;
-      assert.deepEqual([input.kind, input.from, input.to], ['weekly', '2093-05-03', '2093-05-09']);
       assert.deepEqual(
-        input.logs.map((entry) => [entry.date, entry.memo]),
+        [input!.kind, input!.from, input!.to],
+        ['weekly', '2093-05-03', '2093-05-09'],
+      );
+      assert.deepEqual(
+        input!.logs.map((entry) => [entry.date, entry.memo]),
         [['2093-05-04', 'limits']],
       );
 

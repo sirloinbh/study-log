@@ -14,8 +14,8 @@ export type ReminderConfig = { to: string; from: string };
 
 // Both addresses are needed; without them the job stays off.
 export function reminderConfig(env: NodeJS.ProcessEnv = process.env): ReminderConfig | undefined {
-  const to = env.REMINDER_EMAIL_TO?.trim();
-  const from = env.REMINDER_EMAIL_FROM?.trim();
+  const to = env['REMINDER_EMAIL_TO']?.trim();
+  const from = env['REMINDER_EMAIL_FROM']?.trim();
   return to && from ? { to, from } : undefined;
 }
 

@@ -16,7 +16,7 @@ const lockKey = 581_900;
 const migrate = (db: Parameters<typeof runMigrate>[0], files: Migration[]) =>
   runMigrate(db, files, lockKey);
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 const dir = fileURLToPath(new URL('../../database/migrations/', import.meta.url));
 
 // #134. Requires a dedicated test DB. Skipped (not passed) without it. Runs in its own schema, an
@@ -83,7 +83,7 @@ test('migrations apply to an empty database and can run again', { skip: !url }, 
     );
     assert.deepEqual(await migrate(client, files), names);
     const { rowCount } = await client.query('SELECT 1 FROM study_logs WHERE id = $1', [
-      log.rows[0].id,
+      log.rows[0]!.id,
     ]);
     assert.equal(rowCount, 1, 'existing data stays');
   });

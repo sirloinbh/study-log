@@ -16,10 +16,10 @@ export type FeedbackSource = {
   answer: string | null;
   // The solution as text and/or a photo of it.
   solution: string;
-  image?: { bytes: Buffer; type: 'image/jpeg' | 'image/png' };
+  image?: { bytes: Buffer; type: 'image/jpeg' | 'image/png' } | undefined;
   // Aborts the call when the request that asked for it is gone.
-  signal?: AbortSignal;
-  requestId?: string;
+  signal?: AbortSignal | undefined;
+  requestId?: string | undefined;
 };
 export type Feedback = { feedback: string; model: string };
 export type Feedbacker = (source: FeedbackSource) => Promise<Feedback>;

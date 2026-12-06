@@ -90,7 +90,7 @@ test('the lookup route validates the number and reports solved.ac failures as 50
       assert.equal((await call('/api/coding/solvedac/problems/0')).status, 400);
       const found = await call('/api/coding/solvedac/problems/1000');
       assert.equal(found.status, 200);
-      assert.deepEqual(found.data.problem, {
+      assert.deepEqual(found.data['problem'], {
         id: 1000,
         title: 'A+B',
         level: 1,
@@ -100,7 +100,7 @@ test('the lookup route validates the number and reports solved.ac failures as 50
       assert.equal((await call('/api/coding/solvedac/problems/2')).status, 404);
       const down = await call('/api/coding/solvedac/problems/3');
       assert.equal(down.status, 503);
-      assert.match(String(down.data.error), /Could not reach solved\.ac/);
+      assert.match(String(down.data['error']), /Could not reach solved\.ac/);
     },
     { solvedAcClient: fake },
   );
@@ -142,13 +142,13 @@ test('a blocked solved.ac falls back to the goal list, or says what to do instea
         source: 'goal list',
       });
       assert.equal(
-        ((await call('/api/coding/solvedac/problems/1002')).data.problem as { level: number })
+        ((await call('/api/coding/solvedac/problems/1002')).data['problem'] as { level: number })
           .level,
         7,
       );
       const none = await call('/api/coding/solvedac/problems/1003');
       assert.equal(none.status, 503);
-      assert.match(String(none.data.error), /blocking this server.*by hand/);
+      assert.match(String(none.data['error']), /blocking this server.*by hand/);
       assert.deepEqual(asked, [['1001'], ['1002'], ['1003']]);
     },
     { solvedAcClient: fake },
@@ -159,7 +159,7 @@ test('a blocked solved.ac falls back to the goal list, or says what to do instea
       const imported = await call('/api/coding/solvedac/import', { method: 'POST' });
       assert.equal(imported.status, 503);
       assert.match(
-        String(imported.data.error),
+        String(imported.data['error']),
         /blocking this server.*by hand or from a goal list/,
       );
     },
@@ -187,7 +187,7 @@ test('the import needs a valid handle and reads every page before touching the d
       };
     },
   };
-  const statements: { text: string; values?: unknown[] }[] = [];
+  const statements: { text: string; values?: unknown[] | undefined }[] = [];
   const pool = {
     query: async (text: string, values?: unknown[]) => {
       statements.push({ text, values });
@@ -200,7 +200,7 @@ test('the import needs a valid handle and reads every page before touching the d
     async (call) => {
       const missing = await call('/api/coding/solvedac/import', { method: 'POST' });
       assert.equal(missing.status, 503);
-      assert.match(String(missing.data.error), /SOLVEDAC_HANDLE/);
+      assert.match(String(missing.data['error']), /SOLVEDAC_HANDLE/);
     },
     { solvedAcClient: fake },
   );
@@ -209,7 +209,7 @@ test('the import needs a valid handle and reads every page before touching the d
     async (call) => {
       const bad = await call('/api/coding/solvedac/import', { method: 'POST' });
       assert.equal(bad.status, 503);
-      assert.match(String(bad.data.error), /not valid/);
+      assert.match(String(bad.data['error']), /not valid/);
     },
     { solvedAcClient: fake, solvedAcHandle: 'bad handle!' },
   );

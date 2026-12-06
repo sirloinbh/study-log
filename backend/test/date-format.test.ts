@@ -47,12 +47,12 @@ test('a wrong date says one thing: its format, or that the day does not exist', 
     for (const [method, path, body, label] of cases) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.equal(data.error, `The ${label} must be in YYYY-MM-DD format`, `${method} ${path}`);
+      assert.equal(data['error'], `The ${label} must be in YYYY-MM-DD format`, `${method} ${path}`);
     }
     for (const [method, path, body] of noSuchDay) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.equal(data.error, 'This date does not exist', `${method} ${path}`);
+      assert.equal(data['error'], 'This date does not exist', `${method} ${path}`);
     }
   });
 });

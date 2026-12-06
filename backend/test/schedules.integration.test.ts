@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { HolidayError, type HolidayFetcher } from '../src/holidays.js';
 import { holdExactTotalsLock, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Item = { id: number; date: string; targetMinutes: number };
 type Summary = {
@@ -152,7 +152,7 @@ test(
           // Saturday and Sunday only, with nothing for those.
           const weekend = await create(body('8034-03-04', '8034-03-05', 120, 0));
           assert.equal(weekend.status, 400);
-          assert.match(String(weekend.data.error), /has a target time/);
+          assert.match(String(weekend.data['error']), /has a target time/);
           // A holiday is not a weekday: 8034-03-01 is a Wednesday.
           const holiday = await create(body('8034-03-01', '8034-03-01', 120, 0));
           assert.equal(holiday.status, 400);
@@ -168,7 +168,7 @@ test(
 
         await t.test('a day may hold 24 hours', async () => {
           const { items } = await created(body('8034-04-03', '8034-04-03', 1440, 1440));
-          assert.equal(items[0].targetMinutes, 1440);
+          assert.equal(items[0]!.targetMinutes, 1440);
         });
 
         await t.test('the end may be next year, and later years are not asked for', async () => {
@@ -176,7 +176,7 @@ test(
           asked.length = 0;
           const later = await create(body('8035-12-31', '8036-01-01'));
           assert.equal(later.status, 400);
-          assert.match(String(later.data.error), /end of next year/);
+          assert.match(String(later.data['error']), /end of next year/);
           assert.deepEqual(asked, []);
         });
 
@@ -187,12 +187,12 @@ test(
           };
           const failed = await create(body('8036-03-03', '8036-03-04'));
           assert.equal(failed.status, 503);
-          assert.match(String(failed.data.error), /Could not read the holiday data/);
+          assert.match(String(failed.data['error']), /Could not read the holiday data/);
           // A year not published yet.
           answer = async () => [];
           const empty = await create(body('8036-03-03', '8036-03-04'));
           assert.equal(empty.status, 503);
-          assert.match(String(empty.data.error), /No holiday data for 8036/);
+          assert.match(String(empty.data['error']), /No holiday data for 8036/);
           assert.equal(await rowsOf('schedules', 'start_date = $1', '8036-03-03'), 0);
           // The second year missing refuses the whole schedule too.
           answer = async (year) =>
@@ -204,7 +204,7 @@ test(
         });
 
         await t.test('a schedule is listed and read, oldest start last', async () => {
-          const list = (await call('/api/schedules')).data.schedules as Summary[];
+          const list = (await call('/api/schedules')).data['schedules'] as Summary[];
           const mine = list.filter((row) => row.startDate.startsWith('803'));
           const key = (row: Summary) => [row.startDate, row.id];
           assert.deepEqual(
@@ -223,7 +223,7 @@ test(
           const detail = read.data as unknown as Detail;
           assert.deepEqual(detail.schedule, first);
           assert.equal(detail.items.length, 6);
-          assert.equal(detail.items[0].date, '8034-03-01');
+          assert.equal(detail.items[0]!.date, '8034-03-01');
         });
 
         await t.test('only the name changes; the period and the amounts stay', async () => {
@@ -251,7 +251,7 @@ test(
           ] as const) {
             const missing = await call(`/api/schedules/${firstId}`, { method, body: requestBody });
             assert.equal(missing.status, 404, method);
-            assert.match(String(missing.data.error), /Schedule not found/);
+            assert.match(String(missing.data['error']), /Schedule not found/);
           }
         });
       },

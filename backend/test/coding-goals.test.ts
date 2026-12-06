@@ -51,16 +51,16 @@ test('inspect lists the sheets with headers, a preview and the guessed columns',
         headers,
       });
       assert.equal(status, 200);
-      const found = data.sheets as {
+      const found = data['sheets'] as {
         name: string;
         mapping: unknown;
         rowCount: number;
         tooLong: boolean;
       }[];
-      assert.equal(found[0].name, '문제목록');
-      assert.equal(found[0].rowCount, 2);
-      assert.deepEqual(found[0].mapping, { key: 0, title: 1 });
-      assert.equal(found[1].tooLong, true);
+      assert.equal(found[0]!.name, '문제목록');
+      assert.equal(found[0]!.rowCount, 2);
+      assert.deepEqual(found[0]!.mapping, { key: 0, title: 1 });
+      assert.equal(found[1]!.tooLong, true);
     },
     { workbookReader: reader },
   );
@@ -76,14 +76,14 @@ test('a file that is missing, not a workbook, or unreadable is refused with a me
         headers,
       });
       assert.equal(none.status, 400);
-      assert.match(String(none.data.error), /Send an \.xlsx file/);
+      assert.match(String(none.data['error']), /Send an \.xlsx file/);
       const text = await call('/api/coding/goals/inspect', {
         method: 'POST',
         form: form(Buffer.from('hello')),
         headers,
       });
       assert.equal(text.status, 400);
-      assert.match(String(text.data.error), /not an \.xlsx workbook/);
+      assert.match(String(text.data['error']), /not an \.xlsx workbook/);
     },
     {
       workbookReader: async () => {
@@ -100,7 +100,7 @@ test('a file that is missing, not a workbook, or unreadable is refused with a me
         headers,
       });
       assert.equal(broken.status, 400);
-      assert.match(String(broken.data.error), /Could not read the workbook/);
+      assert.match(String(broken.data['error']), /Could not read the workbook/);
     },
     {
       workbookReader: async () => {
@@ -121,7 +121,7 @@ test('a file over 2 MB is refused', async () => {
         headers,
       });
       assert.equal(status, 413);
-      assert.match(String(data.error), /at most 2 MB/);
+      assert.match(String(data['error']), /at most 2 MB/);
     },
     { workbookReader: reader },
   );
@@ -148,7 +148,7 @@ test('an import with wrong fields, a missing column choice or a long sheet is re
           headers,
         });
         assert.equal(status, 400, JSON.stringify(fields));
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
       for (const path of [
         '/api/coding/goals/01',

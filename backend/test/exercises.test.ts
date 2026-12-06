@@ -40,9 +40,9 @@ test('invalid exercises are rejected with English messages before touching the D
         ['POST', list],
         ['PUT', '/api/exercises/1'],
       ]) {
-        const { status, data } = await call(path, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body).slice(0, 60)}`);
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
     }
   });
@@ -61,7 +61,7 @@ test('path ids are checked before touching the DB', async () => {
           if (init.method === 'PUT' && !path.startsWith('/api/exercises')) continue;
           const { status, data } = await call(path, init);
           assert.equal(status, 400, `${path} ${init.method ?? 'GET'}`);
-          assert.match(String(data.error), message);
+          assert.match(String(data['error']), message);
         }
       }
     }
@@ -72,11 +72,11 @@ test('a missing chapter or exercise answers an English 404', async () => {
   await withApi(emptyPool, async (call) => {
     const listed = await call(list);
     assert.equal(listed.status, 404);
-    assert.equal(listed.data.error, 'Contents entry not found');
+    assert.equal(listed.data['error'], 'Contents entry not found');
     for (const init of [{}, { method: 'PUT', body: { body: '문제' } }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/exercises/9', init);
       assert.equal(status, 404, JSON.stringify(init));
-      assert.equal(data.error, 'Exercise not found');
+      assert.equal(data['error'], 'Exercise not found');
     }
   });
   // Adding to a chapter that does not exist fails its foreign key.
@@ -88,7 +88,7 @@ test('a missing chapter or exercise answers an English 404', async () => {
   await withApi(foreignKeyPool, async (call) => {
     const { status, data } = await call(list, { method: 'POST', body: { body: '문제' } });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Contents entry not found');
+    assert.equal(data['error'], 'Contents entry not found');
   });
 });
 
@@ -122,12 +122,12 @@ test('invalid answers are rejected with English messages before touching the DB'
     for (const [body, message] of cases) {
       const { status, data } = await call(answer, { method: 'PUT', body });
       assert.equal(status, 400, JSON.stringify(body).slice(0, 60));
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
     for (const init of [{}, { method: 'PUT', body: { body: '답' } }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/exercises/01/answer', init);
       assert.equal(status, 400, JSON.stringify(init));
-      assert.match(String(data.error), /Invalid exercise ID/);
+      assert.match(String(data['error']), /Invalid exercise ID/);
     }
   });
 });
@@ -137,7 +137,7 @@ test('the answer of a missing exercise answers an English 404', async () => {
     for (const init of [{}, { method: 'DELETE' }]) {
       const { status, data } = await call(answer, init);
       assert.equal(status, 404, JSON.stringify(init));
-      assert.equal(data.error, 'Exercise not found');
+      assert.equal(data['error'], 'Exercise not found');
     }
   });
   const foreignKeyPool = {
@@ -148,7 +148,7 @@ test('the answer of a missing exercise answers an English 404', async () => {
   await withApi(foreignKeyPool, async (call) => {
     const { status, data } = await call(answer, { method: 'PUT', body: { body: '답' } });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Exercise not found');
+    assert.equal(data['error'], 'Exercise not found');
   });
   // The exercise exists but has no answer to delete.
   const noAnswerPool = {
@@ -158,7 +158,7 @@ test('the answer of a missing exercise answers an English 404', async () => {
   await withApi(noAnswerPool, async (call) => {
     const { status, data } = await call(answer, { method: 'DELETE' });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Answer not found');
+    assert.equal(data['error'], 'Answer not found');
   });
 });
 
@@ -193,7 +193,7 @@ test('marking important takes a boolean and answers 404 for a missing exercise',
     ] as const) {
       const { status, data } = await call('/api/exercises/1/important', { method: 'PATCH', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
   await withApi(emptyPool, async (call) => {
@@ -202,7 +202,7 @@ test('marking important takes a boolean and answers 404 for a missing exercise',
       body: { important: true },
     });
     assert.equal(status, 404);
-    assert.equal(data.error, 'Exercise not found');
+    assert.equal(data['error'], 'Exercise not found');
   });
 });
 
@@ -215,7 +215,7 @@ test('textbook exercise filters are checked before touching the DB', async () =>
     ] as const) {
       const { status, data } = await call(path);
       assert.equal(status, 400, path);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -233,7 +233,7 @@ test('a missing textbook or chapter of a textbook exercise list answers an Engli
     await withApi(pool, async (call) => {
       const { status, data } = await call(path);
       assert.equal(status, 404, path);
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     });
   }
 });

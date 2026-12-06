@@ -24,7 +24,7 @@ export function DetailDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description?: string;
+  description?: string | undefined;
   children: ReactNode;
 }) {
   const phone = usePhone();

@@ -40,8 +40,8 @@ function server(
     if (path === '/api/textbooks') return { body: { textbooks: [] } };
     const month = path.match(/^\/api\/study-logs\/calendar\?month=(\d{4}-\d{2})$/);
     if (month) {
-      if (options.failCalendar || options.failMonths?.includes(month[1])) return failed;
-      const [year, number] = month[1].split('-').map(Number);
+      if (options.failCalendar || options.failMonths?.includes(month[1]!)) return failed;
+      const [year = 0, number = 1] = month[1]!.split('-').map(Number);
       const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
       const days = Array.from({ length: last }, (_, i) => {
         const date = `${month[1]}-${String(i + 1).padStart(2, '0')}`;
@@ -58,7 +58,7 @@ function server(
     }
     const day = path.match(/^\/api\/study-logs\?date=(.+)$/);
     if (day) {
-      if (options.failDays?.includes(day[1])) return failed;
+      if (options.failDays?.includes(day[1]!)) return failed;
       return { body: { studyLogs: logs.filter((l) => l.studyDate === day[1]) } };
     }
     if (path.startsWith('/api/study-logs?limit=')) return { body: { studyLogs: logs } };

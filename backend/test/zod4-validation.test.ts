@@ -204,7 +204,7 @@ test('a missing value and a value of the wrong type keep their own messages (#15
     for (const [method, path, body, message] of cases) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.equal(data.error, message, `${method} ${path}`);
+      assert.equal(data['error'], message, `${method} ${path}`);
     }
   });
 });
@@ -221,20 +221,20 @@ test('the length limits of lists still apply (#151)', async () => {
       body: { ids: Array.from({ length: 1001 }, (_, i) => i + 1) },
     });
     assert.equal(order.status, 400);
-    assert.equal(order.data.error, 'At most 1000 contents entries can be reordered at once');
+    assert.equal(order.data['error'], 'At most 1000 contents entries can be reordered at once');
     const bulk = await call('/api/textbooks/1/contents/bulk', {
       method: 'POST',
       body: { entries: Array.from({ length: 501 }, () => ({ level: 0, title: 't' })) },
     });
     assert.equal(bulk.status, 400);
-    assert.equal(bulk.data.error, 'At most 500 contents entries can be added at once');
+    assert.equal(bulk.data['error'], 'At most 500 contents entries can be added at once');
     const badElements = await call('/api/textbooks/1/contents/order', {
       method: 'PUT',
       body: { ids: Array(1001).fill('a') },
     });
     assert.equal(badElements.status, 400);
     assert.match(
-      String(badElements.data.error),
+      String(badElements.data['error']),
       /At most 1000 contents entries can be reordered at once/,
     );
   });

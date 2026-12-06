@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { calendarDate, datePlusDays } from './dates.js';
+import { firstRow } from './rows.js';
 import { inSnapshot } from './sql.js';
 
 export const statPeriods = ['week', 'month', '3months', 'all'] as const;
@@ -44,7 +45,7 @@ export function periodStart(period: StatPeriod, today: string, firstLog?: string
     if (!firstLog || firstLog >= today) return today;
     return firstLog < earliest ? earliest : firstLog;
   }
-  const [year, month, day] = today.split('-').map(Number);
+  const [year = 0, month = 1, day = 1] = today.split('-').map(Number);
   const back = new Date(Date.UTC(year, month - 1 - 3, 1));
   const lastDay = new Date(Date.UTC(back.getUTCFullYear(), back.getUTCMonth() + 1, 0)).getUTCDate();
   back.setUTCDate(Math.min(day, lastDay));
@@ -101,13 +102,14 @@ export function studyPattern(
   const byHour = Array<number>(24).fill(0);
   const byWeekday = Array<number>(7).fill(0);
   for (const session of sessions) {
-    byWeekday[toDate(session.studyDate).getUTCDay()] += session.durationMinutes;
+    const weekday = toDate(session.studyDate).getUTCDay();
+    byWeekday[weekday] = (byWeekday[weekday] ?? 0) + session.durationMinutes;
     let minute = Number(session.startTime.slice(0, 2)) * 60 + Number(session.startTime.slice(3, 5));
     let left = session.durationMinutes;
     while (left > 0) {
       const hour = Math.floor(minute / 60) % 24;
       const inHour = Math.min(left, 60 - (minute % 60));
-      byHour[hour] += inHour;
+      byHour[hour] = (byHour[hour] ?? 0) + inHour;
       left -= inHour;
       minute += inHour;
     }
@@ -182,14 +184,16 @@ export function statsRoutes(pool: Pool, today: () => string) {
           [to, bookId],
         )
       ).rows;
-      const totals = (
-        await db.query<{ chapters: number; sections: number }>(
-          `SELECT count(*) FILTER (WHERE parent_id IS NULL)::int AS chapters,
+      const totals = firstRow(
+        (
+          await db.query<{ chapters: number; sections: number }>(
+            `SELECT count(*) FILTER (WHERE parent_id IS NULL)::int AS chapters,
              count(*) FILTER (WHERE parent_id IS NOT NULL)::int AS sections
            FROM textbook_contents WHERE ($1::bigint IS NULL OR textbook_id = $1)`,
-          [bookId],
-        )
-      ).rows[0];
+            [bookId],
+          )
+        ).rows,
+      );
       return { firsts, totals };
     });
     if (!result) return void res.status(404).json({ error: 'Textbook not found' });
@@ -271,7 +275,7 @@ export function statsRoutes(pool: Pool, today: () => string) {
        WHERE original_due_date <= $1 AND ($2::date IS NULL OR original_due_date >= $2::date)`,
       [to, from],
     );
-    const { first, scheduled, completed, delayed } = rows[0];
+    const { first, scheduled, completed, delayed } = firstRow(rows);
     res.json({
       period,
       from: from ?? first ?? to,
@@ -339,7 +343,7 @@ export function statsRoutes(pool: Pool, today: () => string) {
     });
     if (!found) return void res.status(404).json({ error: 'Textbook not found' });
     const { textbooks, rows } = found;
-    const { plannedMinutes, achievedMinutes, dueDays, onTimeDays } = rows[0];
+    const { plannedMinutes, achievedMinutes, dueDays, onTimeDays } = firstRow(rows);
     res.json({
       textbooks,
       schedule: {
