@@ -76,10 +76,13 @@ export function CodingProblems({ today }: { today: string }) {
       (await run('lookup', async () => {
         setNotice(undefined);
         try {
-          const data = await requestJson<{ problem: SolvedProblem }>(
+          const data = await requestJson<{ problem: SolvedProblem; source?: string }>(
             `/api/coding/solvedac/problems/${encodeURIComponent(number)}`,
           );
-          setNotice({ kind: 'status', text: `Filled in from solved.ac: ${data.problem.title}` });
+          setNotice({
+            kind: 'status',
+            text: `Filled in from ${data.source ?? 'solved.ac'}: ${data.problem.title}`,
+          });
           return data.problem;
         } catch (failure) {
           setNotice({ kind: 'alert', text: (failure as RequestError).message });

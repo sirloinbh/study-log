@@ -106,6 +106,67 @@ test('the lookup route validates the number and reports solved.ac failures as 50
   );
 });
 
+test('a blocked solved.ac falls back to the goal list, or says what to do instead (#686)', async () => {
+  const blocked = new SolvedAcError('solved.ac is blocking this server (status 403)', true);
+  const fake: SolvedAcClient = {
+    problem: async () => Promise.reject(blocked),
+    solvedPage: async () => Promise.reject(blocked),
+  };
+  const asked: unknown[][] = [];
+  const pool = {
+    query: async (_text: string, values: unknown[]) => {
+      asked.push(values);
+      return {
+        rows:
+          values[0] === '1001'
+            ? [{ title: 'A-B', level: null }]
+            : values[0] === '1002'
+              ? [{ title: 'C', level: 7 }]
+              : [],
+      };
+    },
+  } as unknown as Pool;
+  await withApi(
+    pool,
+    async (call) => {
+      const fromList = await call('/api/coding/solvedac/problems/1001');
+      assert.equal(fromList.status, 200);
+      assert.deepEqual(fromList.data, {
+        problem: {
+          id: 1001,
+          title: 'A-B',
+          level: 0,
+          tags: [],
+          url: 'https://www.acmicpc.net/problem/1001',
+        },
+        source: 'goal list',
+      });
+      assert.equal(
+        ((await call('/api/coding/solvedac/problems/1002')).data.problem as { level: number })
+          .level,
+        7,
+      );
+      const none = await call('/api/coding/solvedac/problems/1003');
+      assert.equal(none.status, 503);
+      assert.match(String(none.data.error), /blocking this server.*by hand/);
+      assert.deepEqual(asked, [['1001'], ['1002'], ['1003']]);
+    },
+    { solvedAcClient: fake },
+  );
+  await withApi(
+    never,
+    async (call) => {
+      const imported = await call('/api/coding/solvedac/import', { method: 'POST' });
+      assert.equal(imported.status, 503);
+      assert.match(
+        String(imported.data.error),
+        /blocking this server.*by hand or from a goal list/,
+      );
+    },
+    { solvedAcClient: fake, solvedAcHandle: 'some_user' },
+  );
+});
+
 test('the import needs a valid handle and reads every page before touching the database', async () => {
   const pages: number[] = [];
   const fake: SolvedAcClient = {
