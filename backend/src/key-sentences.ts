@@ -29,8 +29,8 @@ export type KeySentenceSource = {
     { bytes: Buffer; type: 'application/pdf' | 'image/jpeg' | 'image/png' } | { text: string };
   // "3.2 Eigenvalues", so the model knows what the section is about.
   section: string;
-  signal?: AbortSignal;
-  requestId?: string;
+  signal?: AbortSignal | undefined;
+  requestId?: string | undefined;
 };
 export type KeySentences = { sentences: KeySentence[]; model: string };
 export type KeySentenceFinder = (source: KeySentenceSource) => Promise<KeySentences>;

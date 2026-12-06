@@ -40,7 +40,11 @@ export function TextbookContents({
   onTree,
 }: {
   textbookId: number;
-  onTree?: (shown: { textbookId: number; tree?: ContentNode[]; failed: boolean }) => void;
+  onTree?: (shown: {
+    textbookId: number;
+    tree?: ContentNode[] | undefined;
+    failed: boolean;
+  }) => void;
 }) {
   const [editor, setEditor] = useState<Editor>();
   const [deleting, setDeleting] = useState<{ textbookId: number; id: number }>();
@@ -264,7 +268,11 @@ export function TextbookContents({
   const move = (siblings: ContentNode[], index: number, step: -1 | 1, parentId: number | null) =>
     run(async () => {
       const ids = siblings.map((node) => node.id);
-      [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+      const moved = ids[index];
+      const neighbour = ids[index + step];
+      if (moved === undefined || neighbour === undefined) return;
+      ids[index] = neighbour;
+      ids[index + step] = moved;
       const data = (await write.mutateAsync({
         path: `${contentsPath}/order`,
         method: 'PUT',

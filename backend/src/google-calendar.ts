@@ -86,7 +86,7 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         authorization: `Bearer ${access}`,
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (response.status === 401)
       throw new GoogleError('Google refused the sign-in. Connect again', 'auth');

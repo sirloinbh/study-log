@@ -41,7 +41,7 @@ function server(
     const month = path.match(/^\/api\/study-logs\/calendar\?month=(\d{4}-\d{2})$/);
     if (month) {
       if (options.failCalendar || options.failMonths?.includes(month[1]!)) return failed;
-      const [year, number] = month[1]!.split('-').map(Number);
+      const [year = 0, number = 1] = month[1]!.split('-').map(Number);
       const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
       const days = Array.from({ length: last }, (_, i) => {
         const date = `${month[1]}-${String(i + 1).padStart(2, '0')}`;

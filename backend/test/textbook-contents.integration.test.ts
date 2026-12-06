@@ -148,7 +148,7 @@ test(
       const removed = await call(`${path}/${ch1Now!.children[0]!.id}`, { method: 'DELETE' });
       expectResponse(operations, 'DELETE /api/textbooks/:textbookId/contents/:id', removed);
       assert.equal(removed.status, 204);
-      assert.equal(outline([(await tree())[1]]), '1 벡터[1.2 내적[1.2.1 정규 직교]]');
+      assert.equal(outline([(await tree())[1]!]), '1 벡터[1.2 내적[1.2.1 정규 직교]]');
       const remaining = await pool.query(
         'SELECT position FROM textbook_contents WHERE parent_id = $1',
         [ch1.id],

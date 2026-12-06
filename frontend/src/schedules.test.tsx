@@ -457,7 +457,7 @@ describe('adjusting the days', () => {
         return { status: 204 };
       }
       if (method === 'GET')
-        return { body: detailOf(path.endsWith('/2') ? rows[0] : schedule(1, '지난 일정')) };
+        return { body: detailOf(path.endsWith('/2') ? rows[0]! : schedule(1, '지난 일정')) };
       return { body: first };
     });
     render(<Schedules today={today} />);

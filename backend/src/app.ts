@@ -85,10 +85,10 @@ export function createApp(
     holidayFetcher?: HolidayFetcher;
     fileStorage?: FileStorage;
     requestsPerMinute?: number;
-    auth?: express.RequestHandler;
+    auth?: express.RequestHandler | undefined;
     // Off in the schedule tests, which move the days at moments of their own (#270).
     scheduleCatchUp?: boolean;
-    toolsPublicKey?: string;
+    toolsPublicKey?: string | undefined;
     solvedAcClient?: SolvedAcClient;
     // The solved.ac account to import from (SOLVEDAC_HANDLE) (#369).
     solvedAcHandle?: string;
@@ -111,7 +111,10 @@ export function createApp(
   // First, so every later log line (the Claude usage lines too, #248) can carry the request ID.
   app.use(requestLog);
   // Before the body parser, so refused requests cost as little as possible.
-  apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
+  apiRateLimit(
+    app,
+    options.requestsPerMinute === undefined ? {} : { limitPerMinute: options.requestsPerMinute },
+  );
   // Before the body parser too: a request from another site's page is refused at once (#333).
   app.use('/api', refuseCrossSiteWrites);
   // A whole chapter of reviewed problems or answers (#30) can be larger than other requests.

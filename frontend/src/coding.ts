@@ -70,7 +70,7 @@ export type TierGroup = (typeof tierGroups)[number];
 // The table a level belongs to: 1 to 5 Bronze ... 26 to 30 Ruby; no level, 0 or above 30 is Unrated.
 export function tierGroupOf(level: number | null): TierGroup {
   if (level === null || level < 1 || level > 30) return 'Unrated';
-  return tierGroups[Math.floor((level - 1) / 5)];
+  return tierGroups[Math.floor((level - 1) / 5)] ?? 'Unrated';
 }
 
 // Same limits as the API; the server still validates.

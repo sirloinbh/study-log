@@ -9,7 +9,7 @@ import type { Notice as Message } from './schedule-create-form';
 import { formatMinutes } from './study-logs-data';
 
 // The schedule whose name is being changed, the name typed and why it was refused (#179).
-export type Renaming = { id: number; title: string; error?: string };
+export type Renaming = { id: number; title: string; error?: string | undefined };
 
 // The top of the schedule shown (#35): its name (or the form that renames it), the textbook, the
 // progress, the goal summary and the message about the days. The days themselves are the children.

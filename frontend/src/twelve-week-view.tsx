@@ -29,7 +29,7 @@ export function TwelveWeekView({ today }: { today: string }) {
           {weeks.map((week, index) => {
             // The year shows on the first row and wherever it changes; the current week is named.
             const year = week.start.slice(0, 4);
-            const showYear = index === 0 || year !== weeks[index - 1].start.slice(0, 4);
+            const showYear = index === 0 || year !== weeks[index - 1]?.start.slice(0, 4);
             const current = week.start <= today && today <= week.end;
             return (
               <li

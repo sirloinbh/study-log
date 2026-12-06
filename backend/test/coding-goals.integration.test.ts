@@ -52,14 +52,14 @@ test(
     // One problem is in the problem log already.
     await pool.query(
       `INSERT INTO coding_problems (site, problem_key, title) VALUES ('other', $1, 'Logged B')`,
-      [keys[1]],
+      [keys[1]!],
     );
     rows = [
-      [keys[0], 'Problem A', 'O', '2097-06-01', 'easy'],
-      [keys[1], 'Problem B', '△', '2097-06-02', ''],
-      [keys[2], 'Problem C', 'X', '2097-06-03', ''],
+      [keys[0]!, 'Problem A', 'O', '2097-06-01', 'easy'],
+      [keys[1]!, 'Problem B', '△', '2097-06-02', ''],
+      [keys[2]!, 'Problem C', 'X', '2097-06-03', ''],
       ['', 'No key', '', '', ''],
-      [keys[0], 'Again A', '', '', ''],
+      [keys[0]!, 'Again A', '', '', ''],
     ];
     await withApi(
       pool,
@@ -88,16 +88,16 @@ test(
         const items = detail.data['items'] as Json[];
         assert.deepEqual(
           items.map((item) => item['problemKey']),
-          [keys[0], keys[1], keys[2]],
+          [keys[0]!, keys[1]!, keys[2]!],
         );
         assert.equal(items[1]!['problemId'] !== null, true);
         const problems = await call('/api/coding/problems?q=zz-goal');
         const byKey = new Map(
           (problems.data['problems'] as Json[]).map((p) => [p['problemKey'], p] as const),
         );
-        assert.equal(byKey.get(keys[0])?.['lastResult'], 'solved');
-        assert.equal(byKey.get(keys[1])?.['lastResult'], 'partial');
-        assert.equal(byKey.has(keys[2]), false);
+        assert.equal(byKey.get(keys[0]!)?.['lastResult'], 'solved');
+        assert.equal(byKey.get(keys[1]!)?.['lastResult'], 'partial');
+        assert.equal(byKey.has(keys[2]!), false);
 
         const again = await call('/api/coding/goals/import', {
           method: 'POST',
@@ -121,8 +121,8 @@ test(
 
         // A changed title updates the item, and a problem left out of the file stays.
         rows = [
-          [keys[0], 'Problem A (new title)', '', '', ''],
-          [keys[3], 'Problem D', '', '', ''],
+          [keys[0]!, 'Problem A (new title)', '', '', ''],
+          [keys[3]!, 'Problem D', '', '', ''],
         ];
         const changed = await call('/api/coding/goals/import', {
           method: 'POST',
@@ -168,7 +168,7 @@ test(
     // C was solved long before the list exists; D failed once, which does not make it solved.
     const logged = await pool.query<{ id: number }>(
       `INSERT INTO coding_problems (site, problem_key, title) VALUES ('other', $1, 'Logged C') RETURNING id`,
-      [keys[2]],
+      [keys[2]!],
     );
     await pool.query(
       `INSERT INTO coding_attempts (problem_id, attempt_date, result) VALUES ($1, '2097-01-02', 'solved')`,
@@ -176,17 +176,17 @@ test(
     );
     const failed = await pool.query<{ id: number }>(
       `INSERT INTO coding_problems (site, problem_key, title) VALUES ('other', $1, 'Logged D') RETURNING id`,
-      [keys[3]],
+      [keys[3]!],
     );
     await pool.query(
       `INSERT INTO coding_attempts (problem_id, attempt_date, result) VALUES ($1, '2097-06-01', 'failed')`,
       [failed.rows[0]!.id],
     );
     rows = [
-      [keys[0], 'Problem A', 'O', '2097-06-01', ''],
-      [keys[1], 'Problem B', '', '', ''],
-      [keys[2], 'Problem C', '', '', ''],
-      [keys[3], 'Problem D', '', '', ''],
+      [keys[0]!, 'Problem A', 'O', '2097-06-01', ''],
+      [keys[1]!, 'Problem B', '', '', ''],
+      [keys[2]!, 'Problem C', '', '', ''],
+      [keys[3]!, 'Problem D', '', '', ''],
     ];
     await withApi(
       pool,
@@ -207,10 +207,10 @@ test(
         assert.equal(state(keys[2]!), 'solved');
         assert.equal(state(keys[3]!), 'late');
         assert.equal(
-          items.find((item) => item['problemKey'] === keys[2])?.['solvedDate'],
+          items.find((item) => item['problemKey'] === keys[2]!)?.['solvedDate'],
           '2097-01-02',
         );
-        assert.equal(items.find((item) => item['problemKey'] === keys[3])?.['attemptCount'], 1);
+        assert.equal(items.find((item) => item['problemKey'] === keys[3]!)?.['attemptCount'], 1);
         assert.deepEqual(detail.data['progress'], {
           total: 4,
           solved: 2,
@@ -224,7 +224,7 @@ test(
         assert.equal(own?.['solved'], 2);
         assert.deepEqual(
           (own?.['next'] as Json[]).map((item) => item['problemKey']),
-          [keys[1], keys[3]],
+          [keys[1]!, keys[3]!],
         );
 
         // The due day: the list's target date is each item's due day.
@@ -237,7 +237,7 @@ test(
           (solvedDay.find((list) => list['id'] === id)?.['solved'] as Json[]).map(
             (item) => item['problemKey'],
           ),
-          [keys[0]],
+          [keys[0]!],
         );
       },
       { today: () => '2097-06-10', workbookReader: async () => sheets() },

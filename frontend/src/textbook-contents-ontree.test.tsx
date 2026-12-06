@@ -12,7 +12,7 @@ afterEach(cleanup);
 // The parent passes a new function on every render and stores what it hears: the contents card
 // must call it only when the tree changes, not render forever.
 function Parent() {
-  const [heard, setHeard] = useState<{ tree?: ContentNode[] }>();
+  const [heard, setHeard] = useState<{ tree?: ContentNode[] | undefined }>();
   return (
     <>
       <p data-testid="heard">{heard?.tree ? heard.tree.length : 'none'}</p>

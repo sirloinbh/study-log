@@ -15,6 +15,9 @@ import type { Textbook } from './textbook';
 import { TextbookStats } from './textbook-stats';
 import { KpiCard } from './ui-local/kpi-card';
 
+// The trend is left off the card when there is none (exactOptionalPropertyTypes).
+const withTrend = (trend: number[] | undefined) => (trend === undefined ? {} : { trend });
+
 // The dashboard (#48, #481): metric cards for the chapters and sections finished so far, today,
 // the picked period and the daily average, from GET /api/stats/finished-contents (#480), the
 // period's chart, its review completion (#52) and the last year's heatmap (#50). The textbook
@@ -97,13 +100,13 @@ export function Stats() {
               plural(stats.cumulativeSections, 'section'),
               `Of ${plural(stats.totalChapters, 'chapter')} and ${plural(stats.totalSections, 'section')}${bookTitle ? ` · ${bookTitle}` : ''}`,
             ]}
-            trend={trends?.cumulative}
+            {...withTrend(trends?.cumulative)}
           />
           <KpiCard
             label="Today"
             value={plural(stats.todayChapters, 'chapter')}
             details={[plural(stats.todaySections, 'section'), stats.to]}
-            trend={trends?.recent}
+            {...withTrend(trends?.recent)}
           />
           <KpiCard
             label={label}
@@ -116,13 +119,13 @@ export function Stats() {
                 <span className="whitespace-nowrap">{stats.to}</span>
               </React.Fragment>,
             ]}
-            trend={trends?.period}
+            {...withTrend(trends?.period)}
           />
           <KpiCard
             label="Daily average"
             value={`${perDay(stats.chapters + stats.sections, stats.days)} a day`}
             details={['Chapters and sections together', `Based on ${label}`]}
-            trend={trends?.period}
+            {...withTrend(trends?.period)}
           />
         </section>
       )}

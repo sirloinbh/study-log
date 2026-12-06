@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 
 import { datePlusDays } from './dates.js';
+import { firstRow } from './rows.js';
 import { inSnapshot } from './sql.js';
 import { counted } from './stats.js';
 
@@ -50,9 +51,9 @@ export function studyGoalRoutes(pool: Pool, today: () => string) {
         [to],
       );
       return {
-        studied: studied.rows[0].minutes,
+        studied: firstRow(studied.rows).minutes,
         run: run.rows[0],
-        best: best.rows[0].days,
+        best: firstRow(best.rows).days,
         studiedToday: !!today_.rowCount,
       };
     });

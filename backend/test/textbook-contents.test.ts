@@ -182,7 +182,7 @@ test('a client whose ROLLBACK fails is destroyed, not returned to the pool', asy
         assert.equal(status, 500);
       });
       assert.equal(releases.length, 1, 'released once');
-      const [reason] = releases[0];
+      const [reason] = releases[0]!;
       if (rollbackFails) {
         assert.equal(reason, true, 'released with true, so pg destroys it');
       } else {

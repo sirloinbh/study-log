@@ -52,7 +52,7 @@ test('textbook and chapter references are checked in English before touching the
         ['POST', '/api/study-logs'],
         ['PUT', '/api/study-logs/1'],
       ]) {
-        const { status, data } = await call(path!, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body)}`);
         assert.match(String(data['error']), message);
       }
@@ -76,7 +76,7 @@ test('a missing textbook or chapter of another textbook answers an English 400',
         ['PUT', '/api/study-logs/1'],
       ]) {
         const { status, data } = await call(path!, {
-          method,
+          method: method!,
           body: { ...valid, textbookId: 1, contentId: 2 },
         });
         assert.equal(status, 400, `${method} ${constraint}`);

@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { auditChange } from './audit-log.js';
 import { calendarDate, datePlusDays } from './dates.js';
 import { countExerciseReviews, listExerciseReviews } from './exercise-reviews.js';
+import { firstRow } from './rows.js';
 import { inTransaction } from './sql.js';
 import { parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -13,8 +14,11 @@ import { missingOrInvalid } from './validation.js';
 // on time, the rounds land 1, 3, 7, 14 and 30 days after studying (docs/decisions/review-rules.md).
 export const reviewGaps = [1, 2, 4, 7, 16] as const;
 
-export const reviewDueDate = (baseDate: string, round: number) =>
-  datePlusDays(baseDate, reviewGaps[round - 1]);
+export function reviewDueDate(baseDate: string, round: number) {
+  const gap = reviewGaps[round - 1];
+  if (gap === undefined) throw new RangeError(`There is no review round ${round}`);
+  return datePlusDays(baseDate, gap);
+}
 
 // The tomorrow-at-the-earliest date a snooze moves a round to, so an overdue round stops being due
 // today instead of staying overdue.
@@ -158,7 +162,7 @@ export function reviewRoutes(pool: Pool, today: () => string) {
        WHERE completed_on IS NULL AND due_date <= $1`,
       [today()],
     );
-    res.json({ count: rows[0].count + (await countExerciseReviews(pool, today())) });
+    res.json({ count: firstRow(rows).count + (await countExerciseReviews(pool, today())) });
   });
 
   // Completes a round for good and creates the next one, due from today.

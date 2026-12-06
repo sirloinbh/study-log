@@ -175,8 +175,8 @@ test('importing LeetCode submissions twice adds them once', { skip: !url }, asyn
   });
   const client = {
     recentAccepted: async () => [
-      { slug: slugs[0], title: 'Import one', timestamp: 1700004600 },
-      { slug: slugs[1], title: 'Import two', timestamp: 1700100000 },
+      { slug: slugs[0]!, title: 'Import one', timestamp: 1700004600 },
+      { slug: slugs[1]!, title: 'Import two', timestamp: 1700100000 },
     ],
     difficulty: async () => 'Hard' as const,
   };
@@ -195,9 +195,9 @@ test('importing LeetCode submissions twice adds them once', { skip: !url }, asyn
       );
       assert.equal(rows.length, 2, 'one attempt each, also after the second run');
       assert.deepEqual(rows[0], {
-        problem_key: slugs[0],
+        problem_key: slugs[0]!,
         difficulty: 'Hard',
-        url: `https://leetcode.com/problems/${slugs[0]}/`,
+        url: `https://leetcode.com/problems/${slugs[0]!}/`,
         result: 'solved',
         attempt_date: '2023-11-15',
       });

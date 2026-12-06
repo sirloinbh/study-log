@@ -68,7 +68,7 @@ test('the count follows what is due', { skip: !url }, async (t) => {
         'SELECT id FROM reviews WHERE study_log_id = $1',
         [moved],
       );
-      const { id } = round.rows[0];
+      const { id } = round.rows[0]!;
       assert.equal((await call(`/api/reviews/${id}/snooze`, { method: 'POST' })).status, 200);
       assert.equal(await count(), 0, 'a snoozed round is not due today');
       const back = await call(`/api/reviews/${id}/due-date`, {

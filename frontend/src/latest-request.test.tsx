@@ -52,12 +52,12 @@ test('an older search answer never replaces the latest results', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('old memo')).toBeTruthy();
   // Logs changed elsewhere: the shown search runs again, slowly.
-  void client.invalidateQueries({ queryKey: studyLogKeys[0] });
+  void client.invalidateQueries({ queryKey: studyLogKeys[0]! });
   await waitFor(() => expect(slow).toHaveLength(1));
   // A new search is made and answered before the slow one.
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(await screen.findByText('new memo')).toBeTruthy();
-  slow[0](json({ studyLogs: [log(9, 'stale memo')] }));
+  slow[0]!(json({ studyLogs: [log(9, 'stale memo')] }));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.queryByText('stale memo')).toBeNull();
   expect(screen.getByText('new memo')).toBeTruthy();

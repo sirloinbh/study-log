@@ -20,8 +20,8 @@ export type DraftSource = {
   from: string;
   to: string;
   logs: DraftLog[];
-  signal?: AbortSignal;
-  requestId?: string;
+  signal?: AbortSignal | undefined;
+  requestId?: string | undefined;
 };
 export type Drafted = { body: string; model: string };
 export type Drafter = (source: DraftSource) => Promise<Drafted>;

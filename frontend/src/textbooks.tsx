@@ -62,7 +62,7 @@ export function Textbooks() {
   // The contents tree the contents card shows, shared with the exercises card.
   const [contents, setContents] = useState<{
     textbookId: number;
-    tree?: ContentNode[];
+    tree?: ContentNode[] | undefined;
     failed: boolean;
   }>();
 

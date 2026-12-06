@@ -233,7 +233,7 @@ test('the textbook stats read today once and on one snapshot (#269)', async () =
       assert.equal((await call('/api/stats/textbooks')).status, 200);
     },
     {
-      today: () => ['2026-10-23', '2026-10-24'][calls++ % 2],
+      today: () => ['2026-10-23', '2026-10-24'][calls++ % 2]!,
     },
   );
   assert.deepEqual(dates, ['2026-10-23', '2026-10-23']);

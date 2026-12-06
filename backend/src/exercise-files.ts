@@ -9,6 +9,7 @@ import { z } from 'zod/v4';
 import { auditChange } from './audit-log.js';
 import { type FileStorage, FileStorageError } from './file-storage.js';
 import { createGate } from './gate.js';
+import { firstRow } from './rows.js';
 import { inTransaction } from './sql.js';
 import { parseId } from './standard/http.js';
 
@@ -62,7 +63,8 @@ export async function removeStoredFiles(storage: FileStorage, keys: string[]) {
     const results = await Promise.allSettled(batch.map((key) => storage.remove(key)));
     results.forEach((result, i) => {
       if (result.status === 'fulfilled') return;
-      failed.push(batch[i]);
+      const key = batch[i];
+      if (key !== undefined) failed.push(key);
       reason ??= result.reason;
     });
   }
@@ -146,7 +148,7 @@ async function usage(db: Pick<Pool, 'query'>, exerciseId: number) {
      FROM exercise_files WHERE exercise_id = $1`,
     [exerciseId],
   );
-  return rows[0];
+  return firstRow(rows);
 }
 const fileNotFound = { error: 'File not found' };
 
@@ -316,7 +318,9 @@ export function fileRoutes(pool: Pool, storage: FileStorage) {
       [fileId],
     );
     if (rows.length === 0) return void res.status(404).json(fileNotFound);
-    const { key, name, type, size } = rows[0];
+    const [row] = rows;
+    if (!row) return void res.status(404).json(fileNotFound);
+    const { key, name, type, size } = row;
     let body;
     try {
       body = await storage.get(key);
@@ -360,7 +364,7 @@ export function fileRoutes(pool: Pool, storage: FileStorage) {
       );
       if (!removed.rowCount) return undefined;
       await auditChange(req, res, client, 'delete', 'exercise_file', fileId, {});
-      return removed.rows[0].key;
+      return firstRow(removed.rows).key;
     });
     if (key === undefined) return void res.status(404).json(fileNotFound);
     await removeStoredFiles(storage, [key]);

@@ -19,7 +19,10 @@ export function sesSender(
 ): ReminderSender {
   let client: SESv2Client | undefined;
   return async ({ to, from, subject, text }) => {
-    client ??= new SESv2Client({ region, credentials });
+    client ??= new SESv2Client({
+      ...(region === undefined ? {} : { region }),
+      ...(credentials === undefined ? {} : { credentials }),
+    });
     await client.send(
       new SendEmailCommand({
         FromEmailAddress: from,

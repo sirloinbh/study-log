@@ -13,7 +13,7 @@ export function QuickDateChips({
   value: string;
   today: string;
   yesterday: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   onChange: (date: string) => void;
   // Called when "Pick date" is pressed (for example to focus the date field).
   onPick: () => void;

@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { auditChange } from './audit-log.js';
 import { removeStoredFiles, storedKeys } from './exercise-files.js';
 import type { FileStorage } from './file-storage.js';
+import { firstRow } from './rows.js';
 import { inTransaction } from './sql.js';
 import { parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -110,7 +111,7 @@ export function textbookRoutes(pool: Pool, storage: FileStorage) {
         }
         if (!deleted.rowCount) return { status: 404, body: notFound };
         await auditChange(req, res, client, 'delete', 'textbook', id, {
-          title: deleted.rows[0].title,
+          title: firstRow(deleted.rows).title,
         });
         keys = stored;
         return { status: 204 };

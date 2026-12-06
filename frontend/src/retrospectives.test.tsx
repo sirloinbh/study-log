@@ -24,7 +24,7 @@ const periodOf = (kind: string, date: string) => {
     const from = addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
     return { from, to: addDays(from, 6) };
   }
-  const [year, month] = date.split('-').map(Number);
+  const [year = 0, month = 1] = date.split('-').map(Number);
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return { from: `${date.slice(0, 7)}-01`, to: `${date.slice(0, 7)}-${last}` };
 };
@@ -88,8 +88,8 @@ function server(initial: Retro[] = [], options: Options = {}) {
     }
     const saved = {
       id: index < 0 ? nextId++ : rows[index]!.id,
-      kind: one[1],
-      from: one[2],
+      kind: one[1]!,
+      from: one[2]!,
       to: periodOf(one[1]!, one[2]!).to,
       body: (body as { body: string }).body,
       updatedAt: '2026-10-23 21:00',

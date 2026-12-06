@@ -44,7 +44,7 @@ type Translation = {
 
 type Options = {
   // Every exercise request of this method answers this error instead (read lazily).
-  reject?: { method: string; status: number; error: string };
+  reject?: { method: string; status: number; error: string } | undefined;
   // Loading the contents tree fails.
   failContents?: boolean;
   // Changes (non-GET exercise requests) wait for this promise.
@@ -164,7 +164,7 @@ function fakeServer(
     const index = rows.findIndex((r) => r.id === Number(one[1]));
     if (index < 0) return reply(404, { error: 'Exercise not found' });
     if (method === 'PUT') {
-      rows[index] = { ...rows[index], ...body };
+      rows[index] = { ...rows[index]!, ...body };
       return reply(200, { exercise: rows[index] });
     }
     rows.splice(index, 1);
@@ -523,7 +523,7 @@ describe('exercises', () => {
   });
 
   test('exercise buttons name the exercise they act on', async () => {
-    await openBook(fakeServer([problems[1]]));
+    await openBook(fakeServer([problems[1]!]));
     const labels = Array.from(card().querySelectorAll('button[aria-label]')).map((n) =>
       n.getAttribute('aria-label'),
     );

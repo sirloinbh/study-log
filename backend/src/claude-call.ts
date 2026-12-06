@@ -33,9 +33,9 @@ export type ClaudeRequestOptions = { signal: AbortSignal; timeout: number; maxRe
 export type ClaudeCall = {
   feature: ClaudeFeature;
   model: string;
-  requestId?: string;
+  requestId?: string | undefined;
   // Aborts the call when the request that asked for it is gone.
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   // Makes the feature's own error class (TranslationError, ExtractionError).
   fail: (status: number, message: string) => Error;
   // What the person is told when the model declines, or when the reply is cut off at `max_tokens`.
@@ -50,7 +50,7 @@ export type ClaudeCall = {
 // fail before any request with a plain Error (not an SDK error class), so that one is told apart by
 // its message. Anything else is not an API failure and is returned as undefined.
 export function apiFailure(error: unknown, what: string) {
-  const What = what[0].toUpperCase() + what.slice(1);
+  const What = what.charAt(0).toUpperCase() + what.slice(1);
   if (
     error instanceof Anthropic.AuthenticationError ||
     error instanceof Anthropic.PermissionDeniedError

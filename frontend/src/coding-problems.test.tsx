@@ -142,7 +142,7 @@ function server(initial: { problem: Problem; attempts: Attempt[] }[] = []) {
       if (!row) return { status: 404, body: { error: 'Attempt not found' } };
       const index = row.attempts.findIndex((a) => a.id === Number(attemptRoute[1]));
       if (method === 'PUT' && input) {
-        row.attempts[index] = { ...row.attempts[index], ...input };
+        row.attempts[index] = { ...row.attempts[index]!, ...input };
         return { body: { attempt: row.attempts[index] } };
       }
       row.attempts.splice(index, 1);

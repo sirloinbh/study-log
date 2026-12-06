@@ -84,7 +84,7 @@ test('uploads that are not allowed are refused before anything is stored (#28)',
     const post = (init: { form?: FormData; headers?: Record<string, string>; path?: string }) =>
       call(init.path ?? '/api/exercises/1/files', {
         method: 'POST',
-        form: init.form,
+        ...(init.form ? { form: init.form } : {}),
         headers: init.headers ?? app,
       });
     const cases: [Promise<{ status: number; data: Record<string, unknown> }>, number, RegExp][] = [

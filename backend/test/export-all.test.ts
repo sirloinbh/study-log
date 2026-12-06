@@ -79,7 +79,7 @@ test('the stream is valid JSON in batches, one snapshot, and cuts the connection
         queries.push(sql);
         const declared = /FROM "(\w+)" t/.exec(sql);
         if (declared) {
-          table = declared[1];
+          table = declared[1]!;
           fetched = 0;
           if (table === failOn) throw new Error('boom');
         }

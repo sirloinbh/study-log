@@ -7,6 +7,7 @@ import { codingSummary } from './coding-summary.js';
 import { codingTable, topicNotes } from './coding-table.js';
 import { calendarDate } from './dates.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
+import { firstRow } from './rows.js';
 import { inTransaction, likePattern } from './sql.js';
 import { parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -294,7 +295,7 @@ export function codingRoutes(pool: Pool, today: () => string) {
               input.memo,
             ],
           );
-          const problem = rows[0];
+          const problem = firstRow(rows);
           await auditChange(req, res, client, 'create', 'coding_problem', problem.id, {
             site: problem.site,
             problemKey: problem.problemKey,

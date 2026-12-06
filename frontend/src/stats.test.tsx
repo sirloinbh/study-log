@@ -88,7 +88,7 @@ function server(options: Options = {}) {
     // A held period answers late, when the test releases it.
     const held = hold?.periods.includes(period!) ? { hold: hold.until } : {};
     return period! in totals
-      ? { body: { ...statsFor(period!, totals[period]), ...options.series }, ...held }
+      ? { body: { ...statsFor(period!, totals[period!]!), ...options.series }, ...held }
       : { status: 500, body: { error: 'Server error' }, ...held };
   });
 }

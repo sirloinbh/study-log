@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import { datePlusDays } from './dates.js';
+import { firstRow } from './rows.js';
 
 // Reviews of exercises I got wrong (#358, docs/decisions/review-rules.md chapter 7). After a wrong or
 // hinted attempt the exercise is due in 1, 3, 7, then 14 days from the attempt. A clean correct
@@ -21,8 +22,9 @@ export function nextExerciseReview(
   if (!clean) return { action: 'set', step: 1, dueDate: datePlusDays(attempt.date, 1) };
   if (!current) return { action: 'none' };
   if (current.step >= exerciseReviewGaps.length) return { action: 'end' };
-  const step = current.step + 1;
-  return { action: 'set', step, dueDate: datePlusDays(attempt.date, exerciseReviewGaps[step - 1]) };
+  const gap = exerciseReviewGaps[current.step];
+  if (gap === undefined) return { action: 'end' };
+  return { action: 'set', step: current.step + 1, dueDate: datePlusDays(attempt.date, gap) };
 }
 
 export type ExerciseAttempt = { date: string; result: 'correct' | 'wrong'; hintUsed: boolean };
@@ -89,5 +91,5 @@ export async function countExerciseReviews(pool: Pick<Pool, 'query'>, today: str
     'SELECT count(*)::int AS count FROM exercise_reviews WHERE due_date <= $1',
     [today],
   );
-  return rows[0].count;
+  return firstRow(rows).count;
 }

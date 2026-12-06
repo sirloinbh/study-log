@@ -32,7 +32,7 @@ export function ImportantExercises({
   treeFailed,
 }: {
   textbook: Textbook;
-  tree?: ContentNode[];
+  tree?: ContentNode[] | undefined;
   treeFailed?: boolean;
 }) {
   // 0 is the whole textbook.

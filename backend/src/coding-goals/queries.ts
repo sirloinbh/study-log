@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import type { GoalItem } from '../coding-goal-import.js';
+import { firstRow } from '../rows.js';
 
 export type Db = Pick<Pool | PoolClient, 'query'>;
 
@@ -76,7 +77,7 @@ export async function countLogged(db: Db, items: GoalItem[]) {
        SELECT * FROM unnest($1::text[], $2::text[]))`,
     [items.map((i) => i.site), items.map((i) => i.problemKey)],
   );
-  return logged.rows[0].count;
+  return firstRow(logged.rows).count;
 }
 
 // Two imports of the same list wait for each other, so a repeat sees the first one's items.
@@ -88,7 +89,7 @@ export async function insertList(db: Db, name: string, targetDate: string | null
     `INSERT INTO coding_goal_lists (name, target_date) VALUES ($1, $2) RETURNING id`,
     [name, targetDate],
   );
-  return created.rows[0].id;
+  return firstRow(created.rows).id;
 }
 
 export const setListTarget = (db: Db, listId: number, targetDate: string) =>

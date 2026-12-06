@@ -8,8 +8,8 @@ function ports(...sequence: number[]) {
   const closed: number[] = [];
   let next = 0;
   const open = async () => {
-    const port = sequence[next++];
-    return { port, close: async () => void closed.push(port!) };
+    const port = sequence[next++]!;
+    return { port, close: async () => void closed.push(port) };
   };
   return { open, closed, opened: () => next };
 }

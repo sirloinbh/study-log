@@ -18,7 +18,10 @@ const failing = { status: 500, body: { error: 'Test server' } };
 // own errors.
 function server(health: { body: object; status?: number }) {
   return fakeApi({
-    'GET /api/health': { body: health.body, status: health.status },
+    'GET /api/health': {
+      body: health.body,
+      ...(health.status === undefined ? {} : { status: health.status }),
+    },
     ...Object.fromEntries(
       [
         '/api/calendar-sync/status',
@@ -75,10 +78,13 @@ test('each page has its own address and is marked in the main menu', async () =>
     ['Dashboard', '/dashboard'],
     ['Settings', '/settings'],
   ]) {
-    fireEvent.click(within(menu).getByRole('link', { name: label }));
+    fireEvent.click(within(menu).getByRole('link', { name: label! }));
     expect(window.location.pathname).toBe(path);
-    expect(await screen.findByRole('heading', { level: 1, name: label })).toBeInTheDocument();
-    expect(within(menu).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { level: 1, name: label! })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: label! })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   }
 });
 
@@ -103,7 +109,7 @@ test('every page puts its cards inside a page container (#535)', async () => {
   ]) {
     window.history.replaceState(null, '', path);
     const { unmount } = render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: title! })).toBeInTheDocument();
     await waitFor(() => expect(document.querySelectorAll('main .card').length).toBeGreaterThan(0));
     const outside = [...document.querySelectorAll('main .card')].filter(
       (card) => !card.closest(pageContainer),
@@ -261,7 +267,7 @@ test('the old Week and 12 weeks addresses open those views of the Dashboard (#50
       '/dashboard',
       `?view=${view}`,
     ]);
-    expect(await screen.findByRole('region', { name: region })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: region! })).toBeInTheDocument();
     unmount();
   }
 });

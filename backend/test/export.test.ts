@@ -135,7 +135,7 @@ test('retrospectives list each period with its text', () => {
 });
 
 test('exports are downloads with the right headers, and the range is passed to the query', async () => {
-  const queries: { text: string; values?: unknown[] }[] = [];
+  const queries: { text: string; values?: unknown[] | undefined }[] = [];
   const pool = {
     query: async (text: string, values?: unknown[]) => {
       queries.push({ text, values });

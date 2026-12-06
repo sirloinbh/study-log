@@ -40,7 +40,7 @@ test('invalid exercises are rejected with English messages before touching the D
         ['POST', list],
         ['PUT', '/api/exercises/1'],
       ]) {
-        const { status, data } = await call(path!, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body).slice(0, 60)}`);
         assert.match(String(data['error']), message);
       }

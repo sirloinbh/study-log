@@ -43,7 +43,7 @@ export function Exercises({
   treeFailed,
 }: {
   textbook: Textbook;
-  tree?: ContentNode[];
+  tree?: ContentNode[] | undefined;
   treeFailed?: boolean;
 }) {
   const [chosen, setChosen] = useState<number>();

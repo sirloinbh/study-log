@@ -1,3 +1,4 @@
+import { firstRow } from '../rows.js';
 import type { Db, ItemState } from './queries.js';
 
 // The SQL of one day of a schedule and of the catch-up that moves overdue days (#607).
@@ -93,7 +94,7 @@ export async function lastDayAfterMove(client: Db, id: number, newDate: string, 
        AND completed_on IS NULL AND item_date >= $3::date`,
     [id, newDate, itemDate],
   );
-  return rows[0].last;
+  return firstRow(rows).last;
 }
 
 // A day moved by hand has a new place: completing it keeps it there (#165).

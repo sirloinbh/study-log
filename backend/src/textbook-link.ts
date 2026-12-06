@@ -15,8 +15,8 @@ export type LinkFetcher = (url: URL, signal?: AbortSignal) => Promise<string>;
 export type LinkReader = (source: {
   url: string;
   page: string;
-  signal?: AbortSignal;
-  requestId?: string;
+  signal?: AbortSignal | undefined;
+  requestId?: string | undefined;
 }) => Promise<BookFields>;
 
 // A link that could not be read: the status and message the API answers with.
@@ -169,7 +169,7 @@ export function pageDigest(html: string) {
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   // The JSON-LD blocks are taken by their content, so no tag is stripped by hand here.
   const structured = [...html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)]
-    .map((block) => block[1].trim())
+    .flatMap((block) => (block[1] === undefined ? [] : [block[1].trim()]))
     .join('\n');
   const visible = decode(
     html

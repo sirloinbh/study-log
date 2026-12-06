@@ -36,20 +36,25 @@ export function pageText(pieces: TextPiece[]): string[] {
 const widthOf = (piece: TextPiece) =>
   (piece as { width?: number }).width ?? piece.str.length * (piece.height || 10) * 0.5;
 
+// One number of a piece's transform; a piece without it is dropped by pageText, so 0 is never used.
+const at = (piece: TextPiece, index: number) => piece.transform[index] ?? 0;
+
 // Pieces split at a vertical gutter that no piece crosses and that has real text on both sides
 // (a column of page numbers is not a column).
 function splitColumns(pieces: TextPiece[]): TextPiece[][] {
   const spans = pieces
-    .map((p) => ({ start: p.transform[4], end: p.transform[4] + widthOf(p) }))
+    .map((p) => ({ start: at(p, 4), end: at(p, 4) + widthOf(p) }))
     .sort((a, b) => a.start - b.start);
-  const size = Math.max(...pieces.map((p) => p.height || Math.abs(p.transform[3]) || 10));
+  const size = Math.max(...pieces.map((p) => p.height || Math.abs(at(p, 3)) || 10));
   const texty = (list: TextPiece[]) =>
     list.filter((p) => !/^[\d\s.·…_]+$/.test(p.str)).length >= Math.max(2, list.length / 2);
-  let reach = spans[0].end;
+  const first = spans[0];
+  if (first === undefined) return [pieces];
+  let reach = first.end;
   for (const span of spans) {
     if (span.start - reach > size * 3) {
-      const left = pieces.filter((p) => p.transform[4] < span.start);
-      const right = pieces.filter((p) => p.transform[4] >= span.start);
+      const left = pieces.filter((p) => at(p, 4) < span.start);
+      const right = pieces.filter((p) => at(p, 4) >= span.start);
       if (texty(left) && texty(right)) return [...splitColumns(left), ...splitColumns(right)];
     }
     reach = Math.max(reach, span.end);
@@ -58,30 +63,29 @@ function splitColumns(pieces: TextPiece[]): TextPiece[][] {
 }
 
 function linesOf(visible: TextPiece[]): string[] {
-  const size = (piece: TextPiece) => piece.height || Math.abs(piece.transform[3]) || 10;
-  const lines: TextPiece[][] = [];
-  const byY = [...visible].sort((a, b) => b.transform[5] - a.transform[5]);
+  const size = (piece: TextPiece) => piece.height || Math.abs(at(piece, 3)) || 10;
+  const lines: [TextPiece, ...TextPiece[]][] = [];
+  const byY = [...visible].sort((a, b) => at(b, 5) - at(a, 5));
   for (const piece of byY) {
     const line = lines.at(-1);
     // Same line: baselines closer than half the font size.
-    if (line && Math.abs(line[0].transform[5] - piece.transform[5]) < size(piece) / 2)
-      line.push(piece);
+    if (line && Math.abs(at(line[0], 5) - at(piece, 5)) < size(piece) / 2) line.push(piece);
     else lines.push([piece]);
   }
-  const left = Math.min(...visible.map((piece) => piece.transform[4]));
+  const left = Math.min(...visible.map((piece) => at(piece, 4)));
   return lines.map((line) => {
-    line.sort((a, b) => a.transform[4] - b.transform[4]);
+    line.sort((a, b) => at(a, 4) - at(b, 4));
     let text = '';
-    let end = line[0].transform[4];
+    let end = at(line[0], 4);
     for (const piece of line) {
-      const gap = piece.transform[4] - end;
+      const gap = at(piece, 4) - end;
       if (text && gap > size(piece) * 2) text = text.trimEnd() + '  ';
       else if (text && gap > size(piece) * 0.2 && !/\s$/.test(text)) text += ' ';
       text += piece.str;
       // Without a width, assume about half the font size per character.
-      end = piece.transform[4] + widthOf(piece);
+      end = at(piece, 4) + widthOf(piece);
     }
-    const indent = Math.max(0, Math.round((line[0].transform[4] - left) / (size(line[0]) / 2)));
+    const indent = Math.max(0, Math.round((at(line[0], 4) - left) / (size(line[0]) / 2)));
     return ' '.repeat(indent) + text.trim();
   });
 }

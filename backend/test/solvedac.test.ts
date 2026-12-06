@@ -187,7 +187,7 @@ test('the import needs a valid handle and reads every page before touching the d
       };
     },
   };
-  const statements: { text: string; values?: unknown[] }[] = [];
+  const statements: { text: string; values?: unknown[] | undefined }[] = [];
   const pool = {
     query: async (text: string, values?: unknown[]) => {
       statements.push({ text, values });

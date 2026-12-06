@@ -30,7 +30,7 @@ export class FileStorageError extends Error {
   }
 }
 
-type S3Settings = { bucket?: string; region?: string };
+type S3Settings = { bucket?: string | undefined; region?: string | undefined };
 
 // Logs the SDK failure before it is mapped, so a 502 can be traced: the error name, its message, and
 // the AWS request ID. The line carries no bucket, key, or credentials (the SDK messages do not

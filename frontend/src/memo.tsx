@@ -8,8 +8,8 @@ type HastNode = { type: string; tagName?: string; value?: string; children?: Has
 const singleBreaks = () => (tree: HastNode) => {
   const walk = (node: HastNode) =>
     node.children?.forEach((child, i, all) => {
-      if (child.type === 'text' && all[i - 1]?.tagName === 'br')
-        child.value = child.value?.replace(/^\n/, '');
+      if (child.type === 'text' && all[i - 1]?.tagName === 'br' && child.value !== undefined)
+        child.value = child.value.replace(/^\n/, '');
       walk(child);
     });
   walk(tree);

@@ -32,7 +32,7 @@ test('invalid textbooks are rejected with English messages before touching the D
         ['POST', '/api/textbooks'],
         ['PUT', '/api/textbooks/1'],
       ]) {
-        const { status, data } = await call(path!, { method, body });
+        const { status, data } = await call(path!, { method: method!, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body)}`);
         assert.match(String(data['error']), message);
       }

@@ -286,7 +286,7 @@ describe('problem tables by difficulty', () => {
   test('500 problems are shown in their tables', async () => {
     const levels = [3, 8, 13, 18, 23];
     const problems = Array.from({ length: 500 }, (_, i) =>
-      row(i + 1, { level: levels[i % levels.length] }),
+      row(i + 1, { level: levels[i % levels.length]! }),
     );
     server(problems);
     render(<CodingProblems today={today} />);

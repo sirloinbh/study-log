@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 
 import { datePlusDays } from './dates.js';
+import { firstRow } from './rows.js';
 import { weekStart } from './stats.js';
 
 type Db = Pick<Pool | PoolClient, 'query'>;
@@ -41,7 +42,7 @@ export async function codingSummary(db: Db, today: string): Promise<CodingSummar
        FROM coding_attempts WHERE attempt_date >= $1 AND attempt_date <= $2`,
       [start, today],
     );
-    return rows[0];
+    return firstRow(rows);
   };
   const [todayPeriod, weekPeriod, dayRows, languageRows] = await Promise.all([
     period(today),

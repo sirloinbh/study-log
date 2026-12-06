@@ -44,7 +44,7 @@ test('a review that cannot be saved rolls the study log back', async () => {
         }),
       } as unknown as Pool;
       await withApi(pool, async (call) => {
-        assert.equal((await call(path!, { method, body: valid })).status, 500);
+        assert.equal((await call(path!, { method: method!, body: valid })).status, 500);
       });
       assert.ok(statements.includes('ROLLBACK'), method);
       assert.ok(!statements.includes('COMMIT'), method);

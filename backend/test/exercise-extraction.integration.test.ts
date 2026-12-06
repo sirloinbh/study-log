@@ -108,7 +108,7 @@ test(
           items: [{ number: '1.2', body: 'Find the inverse.', answer: null }],
           model: 'claude-sonnet-5-5',
         });
-        const { signal, ...source } = asked[0];
+        const { signal, ...source } = asked[0]!;
         assert.deepEqual(
           { ...source, bytes: source.bytes.toString() },
           {
