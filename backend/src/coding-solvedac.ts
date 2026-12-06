@@ -24,6 +24,13 @@ const unavailable = (error: unknown) => {
   throw error;
 };
 
+// solved.ac answers the server with a Cloudflare challenge that no request can pass (#686), so the message says
+// what the person can do instead of only the status.
+const blockedLookup =
+  'solved.ac is blocking this server, so the problem cannot be looked up. Enter the title and level by hand';
+const blockedImport =
+  'solved.ac is blocking this server, so solved problems cannot be imported. Add problems by hand or from a goal list';
+
 // /api/coding/solvedac (#369): the lookup that fills the form, and the import of solved problems.
 export function solvedAcRoutes(
   pool: Pool,
@@ -36,9 +43,32 @@ export function solvedAcRoutes(
     const number = req.params.number;
     if (!/^[1-9]\d{0,6}$/.test(number))
       throw new HttpError(400, 'A Baekjoon problem number is digits only, like 1000');
-    const found = await client.problem(Number(number)).catch(unavailable);
+    const url = defaultUrl('baekjoon', number);
+    let found: SolvedProblem | undefined;
+    try {
+      found = await client.problem(Number(number));
+    } catch (error) {
+      if (!(error instanceof SolvedAcError && error.blocked)) return unavailable(error);
+      // The goal lists already hold the title (and often the level) of the problems the person plans to solve.
+      const { rows } = await pool.query<{ title: string; level: number | null }>(
+        `SELECT title, level FROM coding_goal_items WHERE site = 'baekjoon' AND problem_key = $1
+         ORDER BY updated_at DESC, id DESC LIMIT 1`,
+        [number],
+      );
+      if (!rows[0]) throw new HttpError(503, blockedLookup);
+      return void res.json({
+        problem: {
+          id: Number(number),
+          title: rows[0].title,
+          level: rows[0].level ?? 0,
+          tags: [],
+          url,
+        },
+        source: 'goal list',
+      });
+    }
     if (!found) return void res.status(404).json({ error: 'solved.ac has no such problem' });
-    res.json({ problem: { ...found, url: defaultUrl('baekjoon', number) } });
+    res.json({ problem: { ...found, url }, source: 'solved.ac' });
   });
 
   router.post('/import', async (req, res) => {
@@ -51,7 +81,11 @@ export function solvedAcRoutes(
     // Read everything first, so the database is not held open while solved.ac answers.
     const solved: SolvedProblem[] = [];
     for (let number = 1; number <= maxPages; number++) {
-      const { total, items } = await client.solvedPage(name, number).catch(unavailable);
+      const { total, items } = await client.solvedPage(name, number).catch((error: unknown) => {
+        if (error instanceof SolvedAcError && error.blocked)
+          throw new HttpError(503, blockedImport);
+        return unavailable(error);
+      });
       solved.push(...items);
       if (items.length < solvedAcPageSize || solved.length >= total) break;
     }

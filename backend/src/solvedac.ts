@@ -15,6 +15,12 @@ export type SolvedAcClient = {
 // The message is shown to the person, so it never holds more than what went wrong.
 export class SolvedAcError extends Error {
   readonly status = 503;
+  // True when solved.ac refuses this server (a Cloudflare challenge, status 403), not just a bad moment (#686).
+  readonly blocked: boolean;
+  constructor(message: string, blocked = false) {
+    super(message);
+    this.blocked = blocked;
+  }
 }
 
 const base = 'https://solved.ac/api/v3';
@@ -57,6 +63,8 @@ async function read(fetchImpl: typeof fetch, path: string) {
   if (response.status === 404) return undefined;
   if (response.status === 429)
     throw new SolvedAcError('solved.ac asked to slow down. Try again in a few minutes');
+  if (response.status === 403)
+    throw new SolvedAcError('solved.ac is blocking this server (status 403)', true);
   if (!response.ok)
     throw new SolvedAcError(`solved.ac did not answer the request (status ${response.status})`);
   try {

@@ -9367,10 +9367,18 @@
               "url"
             ],
             "additionalProperties": false
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "solved.ac",
+              "goal list"
+            ]
           }
         },
         "required": [
-          "problem"
+          "problem",
+          "source"
         ],
         "additionalProperties": false
       },

@@ -58,6 +58,8 @@ export const solvedAcProblem = z.object({
     tags: z.array(z.string()),
     url: z.string(),
   }),
+  // Where the fields came from: solved.ac, or the goal list when solved.ac blocks the server (#686).
+  source: z.enum(['solved.ac', 'goal list']),
 });
 
 export const codingImportCounts = z.object({
