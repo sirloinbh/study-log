@@ -89,7 +89,7 @@ test('invalid input is an English 400 before the DB or the holiday API', async (
       for (const [body, message] of cases) {
         const { status, data } = await call('/api/schedules', { method: 'POST', body });
         assert.equal(status, 400, JSON.stringify(body));
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
       // A wrong date does not bring a false complaint about the other date or the period.
       for (const [dates, message] of [
@@ -100,7 +100,7 @@ test('invalid input is an English 400 before the DB or the holiday API', async (
           method: 'POST',
           body: { ...fine, ...dates },
         });
-        assert.equal(data.error, message);
+        assert.equal(data['error'], message);
       }
       for (const [method, path, body] of [
         ['GET', '/api/schedules/abc', undefined],
@@ -131,7 +131,7 @@ test('a schedule deleted right after its rename is 404, not an empty 200', async
       body: { title: '새 이름' },
     });
     assert.equal(status, 404);
-    assert.match(String(data.error), /Schedule not found/);
+    assert.match(String(data['error']), /Schedule not found/);
   });
 });
 

@@ -19,9 +19,9 @@ function token(scope: string, tool: string) {
 
 test(
   'AI tools append to a study log memo and an attempt note',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const toolsPublicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const server = createApp(pool, { toolsPublicKey }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
@@ -47,23 +47,23 @@ test(
     const chapter = await pool.query<{ id: number }>(
       `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
        VALUES ($1, NULL, 0, '1', 'Vectors') RETURNING id`,
-      [book.rows[0].id],
+      [book.rows[0]!.id],
     );
     const exercise = await pool.query<{ id: number }>(
       `INSERT INTO exercises (textbook_id, content_id, number, body) VALUES ($1, $2, '1', 'x') RETURNING id`,
-      [book.rows[0].id, chapter.rows[0].id],
+      [book.rows[0]!.id, chapter.rows[0]!.id],
     );
     const attempt = await pool.query<{ id: number }>(
       `INSERT INTO exercise_attempts (exercise_id, attempt_date, result, note)
        VALUES ($1, '2040-05-01', 'wrong', 'mine') RETURNING id`,
-      [exercise.rows[0].id],
+      [exercise.rows[0]!.id],
     );
     const problem = await pool.query<{ id: number }>(
       `INSERT INTO coding_problems (site, problem_key, title, memo)
        VALUES ('other', $1, 'AI memo problem', 'my approach') RETURNING id`,
       [marker],
     );
-    const problemId = Number(problem.rows[0].id);
+    const problemId = Number(problem.rows[0]!.id);
     const problemMemo = async () =>
       (
         await pool.query<{ memo: string; fresh: boolean }>(
@@ -71,17 +71,17 @@ test(
           [problemId],
         )
       ).rows[0];
-    const logId = Number(log.rows[0].id);
-    const attemptId = Number(attempt.rows[0].id);
+    const logId = Number(log.rows[0]!.id);
+    const attemptId = Number(attempt.rows[0]!.id);
     const memo = async () =>
       (await pool.query<{ memo: string }>('SELECT memo FROM study_logs WHERE id = $1', [logId]))
-        .rows[0].memo;
+        .rows[0]!.memo;
     const note = async () =>
       (
         await pool.query<{ note: string }>('SELECT note FROM exercise_attempts WHERE id = $1', [
           attemptId,
         ])
-      ).rows[0].note;
+      ).rows[0]!.note;
     try {
       // The first append goes into an empty memo with no leading blank lines; the next one is
       // added after a blank line; nothing is overwritten.
@@ -221,12 +221,12 @@ test(
         (await call('append_coding_problem_memo', { problemId, text: 'y'.repeat(49968) })).status,
         400,
       );
-      assert.equal((await problemMemo()).memo.length, 31);
+      assert.equal((await problemMemo())!.memo.length, 31);
       assert.equal(
         (await call('append_coding_problem_memo', { problemId, text: 'y'.repeat(49967) })).status,
         200,
       );
-      assert.equal((await problemMemo()).memo.length, 50000);
+      assert.equal((await problemMemo())!.memo.length, 50000);
       assert.equal(
         (await call('append_coding_problem_memo', { problemId, text: 'x' }, 'study-log:read'))
           .status,
@@ -260,7 +260,7 @@ test(
     } finally {
       await pool.query('DELETE FROM study_logs WHERE id = $1', [logId]);
       await pool.query('DELETE FROM coding_problems WHERE id = $1', [problemId]);
-      await pool.query('DELETE FROM textbooks WHERE id = $1', [book.rows[0].id]);
+      await pool.query('DELETE FROM textbooks WHERE id = $1', [book.rows[0]!.id]);
       server.close();
       await pool.end();
     }

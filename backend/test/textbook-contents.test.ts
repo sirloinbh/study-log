@@ -20,7 +20,7 @@ function missingTextbookPool() {
   const statements: string[] = [];
   let released = 0;
   const query = async (sql: string) => {
-    statements.push(sql.split(/\s+/)[0]);
+    statements.push(sql.split(/\s+/)[0]!);
     return { rows: [], rowCount: 0 };
   };
   const pool = { query, connect: async () => ({ query, release: () => released++ }) };
@@ -96,7 +96,7 @@ test('invalid contents are rejected with English messages before touching the DB
     for (const [method, path, body, message] of cases) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path} ${JSON.stringify(body)}`);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -115,12 +115,12 @@ test('textbook and content ids in the path are checked before touching the DB', 
             : `/api/textbooks/${id}/contents`;
         const { status, data } = await call(path, { method, body });
         assert.equal(status, 400, `${method} ${id}`);
-        assert.match(String(data.error), /Invalid textbook ID/);
+        assert.match(String(data['error']), /Invalid textbook ID/);
       }
       for (const init of [{ method: 'PUT', body: { title: '행렬' } }, { method: 'DELETE' }]) {
         const { status, data } = await call(`${base}/${id}`, init);
         assert.equal(status, 400, `${init.method} content ${id}`);
-        assert.match(String(data.error), /Invalid contents entry ID/);
+        assert.match(String(data['error']), /Invalid contents entry ID/);
       }
     }
   });
@@ -138,11 +138,11 @@ test('contents of a missing textbook answer an English 404 and writes roll back'
     ] as const) {
       const { status, data } = await call(path, init);
       assert.equal(status, 404, JSON.stringify(init));
-      assert.equal(data.error, 'Textbook not found');
+      assert.equal(data['error'], 'Textbook not found');
     }
     const updated = await call(`${base}/1`, { method: 'PUT', body: { title: '행렬' } });
     assert.equal(updated.status, 404);
-    assert.equal(updated.data.error, 'Contents entry not found');
+    assert.equal(updated.data['error'], 'Contents entry not found');
   });
   // Four write transactions lock the textbook, find nothing and roll back. The rename of a missing
   // entry is a transaction of its own (it writes an audit row when it changes something, #263):

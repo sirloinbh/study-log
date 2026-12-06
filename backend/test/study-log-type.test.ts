@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 test('an unknown study type is an English 400 before touching the DB', async () => {
   const untouchedPool = {
@@ -23,7 +23,7 @@ test('an unknown study type is an English 400 before touching the DB', async () 
         body: { studyDate: '2199-03-01', startTime: '09:00', endTime: '10:00', studyType },
       });
       assert.equal(status, 400, String(studyType));
-      assert.match(String(data.error), /The study type must be new or review/);
+      assert.match(String(data['error']), /The study type must be new or review/);
     }
   });
 });
@@ -42,17 +42,17 @@ test('a log keeps its study type, new by default', { skip: !url }, async (t) => 
   await withApi(pool, async (call) => {
     const session = { studyDate: day, startTime: '09:00', endTime: '10:00' };
     const write = async (path: string, method: string, body: object) =>
-      (await call(path, { method, body })).data.studyLog as { id: number; studyType: string };
+      (await call(path, { method, body })).data['studyLog'] as { id: number; studyType: string };
 
     assert.equal((await write('/api/study-logs', 'POST', session)).studyType, 'new');
     const review = await write('/api/study-logs', 'POST', { ...session, studyType: 'review' });
     assert.equal(review.studyType, 'review');
 
     const read = await call(`/api/study-logs/${review.id}`);
-    assert.equal((read.data.studyLog as { studyType: string }).studyType, 'review');
+    assert.equal((read.data['studyLog'] as { studyType: string }).studyType, 'review');
     const listed = await call(`/api/study-logs?date=${day}`);
     assert.deepEqual(
-      (listed.data.studyLogs as { studyType: string }[]).map((log) => log.studyType),
+      (listed.data['studyLogs'] as { studyType: string }[]).map((log) => log.studyType),
       ['new', 'review'],
     );
 

@@ -61,7 +61,7 @@ test('invalid periods and bodies are English 400s before touching the DB', async
     for (const [method, path, body, message] of cases) {
       const { status, data } = await call(path, { method, body });
       assert.equal(status, 400, `${method} ${path}`);
-      assert.match(String(data.error), message);
+      assert.match(String(data['error']), message);
     }
   });
 });
@@ -87,13 +87,13 @@ test('writing passes the whole period; the period view defaults to this week', a
       const period = await call('/api/retrospectives/period');
       assert.equal(period.status, 200);
       assert.deepEqual(
-        [period.data.kind, period.data.from, period.data.to],
+        [period.data['kind'], period.data['from'], period.data['to']],
         ['weekly', '2026-10-18', '2026-10-24'],
       );
-      assert.equal(period.data.retrospective, null);
+      assert.equal(period.data['retrospective'], null);
       const gone = await call('/api/retrospectives/weekly/2026-10-18', { method: 'DELETE' });
       assert.equal(gone.status, 404);
-      assert.equal(gone.data.error, 'Retrospective not found');
+      assert.equal(gone.data['error'], 'Retrospective not found');
     },
     { today: () => '2026-10-23' },
   );

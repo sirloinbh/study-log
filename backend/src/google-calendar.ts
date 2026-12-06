@@ -73,7 +73,7 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
     const body = await json(response);
     if (!response.ok) {
       // invalid_grant: the access was taken back in the Google account, so connecting again is needed.
-      if (body.error === 'invalid_grant' || response.status === 400 || response.status === 401)
+      if (body['error'] === 'invalid_grant' || response.status === 400 || response.status === 401)
         throw new GoogleError('Google refused the saved sign-in. Connect again', 'auth');
       throw new GoogleError(`Google did not answer the request (status ${response.status})`);
     }
@@ -119,9 +119,9 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         redirect_uri: config.redirectUri,
         grant_type: 'authorization_code',
       });
-      if (typeof body.refresh_token !== 'string' || !body.refresh_token)
+      if (typeof body['refresh_token'] !== 'string' || !body['refresh_token'])
         throw new GoogleError('Google did not give long-term access. Try connecting again');
-      return body.refresh_token;
+      return body['refresh_token'];
     },
     accessToken: async (config, refreshToken) => {
       const body = await token({
@@ -130,9 +130,9 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         client_secret: config.clientSecret,
         grant_type: 'refresh_token',
       });
-      if (typeof body.access_token !== 'string' || !body.access_token)
+      if (typeof body['access_token'] !== 'string' || !body['access_token'])
         throw new GoogleError('Google sent an answer this app cannot read');
-      return body.access_token;
+      return body['access_token'];
     },
     revoke: async (refreshToken) => {
       // Best effort: the connection is removed here either way.
@@ -148,7 +148,7 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         timeZone: 'Asia/Seoul',
       });
       if (!response.ok) throw failed(response);
-      const id = (await json(response)).id;
+      const id = (await json(response))['id'];
       if (typeof id !== 'string' || !id)
         throw new GoogleError('Google sent an answer this app cannot read');
       return id;
@@ -161,7 +161,7 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         eventBody(event),
       );
       if (!response.ok) throw failed(response);
-      const id = (await json(response)).id;
+      const id = (await json(response))['id'];
       if (typeof id !== 'string' || !id)
         throw new GoogleError('Google sent an answer this app cannot read');
       return id;

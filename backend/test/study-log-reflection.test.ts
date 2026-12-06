@@ -27,9 +27,9 @@ test('understanding and goal answers are checked in English before the DB', asyn
         ['POST', '/api/study-logs'],
         ['PUT', '/api/study-logs/1'],
       ]) {
-        const { status, data } = await call(path, { method, body });
+        const { status, data } = await call(path!, { method, body });
         assert.equal(status, 400, `${method} ${JSON.stringify(body).slice(0, 80)}`);
-        assert.match(String(data.error), message);
+        assert.match(String(data['error']), message);
       }
     }
   });

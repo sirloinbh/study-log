@@ -80,20 +80,20 @@ test('every month of the year is read, in the documented form, with the key enco
   // Nothing at all: a year not published yet.
   assert.deepEqual(await dataPortalHolidays(fetchImpl)(2026), []);
   assert.equal(urls.length, 12);
-  const first = new URL(urls[0]);
+  const first = new URL(urls[0]!);
   assert.equal(first.pathname.endsWith('/SpcdeInfoService/getRestDeInfo'), true);
   assert.equal(first.searchParams.get('solYear'), '2026');
   assert.equal(first.searchParams.get('solMonth'), '01');
-  assert.equal(new URL(urls[11]).searchParams.get('solMonth'), '12');
+  assert.equal(new URL(urls[11]!).searchParams.get('solMonth'), '12');
   assert.equal(first.searchParams.get('_type'), 'json');
-  assert.match(urls[0], /ServiceKey=secret%2Fkey%2Bvalue&/);
+  assert.match(urls[0]!, /ServiceKey=secret%2Fkey%2Bvalue&/);
 });
 
 test('a key given already encoded is sent as it is', async () => {
   process.env[keyName] = 'secret%2Fkey';
   const { urls, fetchImpl } = portal({});
   await dataPortalHolidays(fetchImpl)(2026);
-  assert.match(urls[0], /ServiceKey=secret%2Fkey&/);
+  assert.match(urls[0]!, /ServiceKey=secret%2Fkey&/);
 });
 
 test('one holiday, several, a string date, and days that are not days off', async () => {

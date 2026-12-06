@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Day = { date: string; minutes: number; logs: number };
 
@@ -59,7 +59,7 @@ test(
         assert.equal(may.days.filter((day) => day.logs > 0).length, 3);
 
         assert.equal((await month('2100-04')).days.at(-1)?.minutes, 60);
-        assert.equal((await month('2100-06')).days[0].minutes, 60);
+        assert.equal((await month('2100-06')).days[0]!.minutes, 60);
         // February of 2100, not a leap year, and the default month from today.
         assert.equal((await month('2100-02')).days.length, 28);
         assert.equal((await month()).month, '2100-05');

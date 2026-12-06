@@ -98,7 +98,7 @@ export function Heatmap() {
                       <span
                         key={`after-${index}`}
                         data-level="future"
-                        className={`${cellBase} ${heatCellStyle.future}`}
+                        className={`${cellBase} ${heatCellStyle['future']}`}
                       />
                     ),
                   )}

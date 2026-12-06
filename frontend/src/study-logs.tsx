@@ -35,9 +35,9 @@ function readStoredEntry(today: string): StudyLogForm | undefined {
     orNumber('textbookId') &&
     orNumber('contentId') &&
     orNumber('understanding') &&
-    (v.goalAchieved === null || typeof v.goalAchieved === 'boolean') &&
-    Array.isArray(v.finishedContentIds) &&
-    v.finishedContentIds.every((id) => typeof id === 'number');
+    (v['goalAchieved'] === null || typeof v['goalAchieved'] === 'boolean') &&
+    Array.isArray(v['finishedContentIds']) &&
+    v['finishedContentIds'].every((id) => typeof id === 'number');
   return ok ? { ...emptyForm(today), ...(v as unknown as StudyLogForm) } : undefined;
 }
 

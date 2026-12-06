@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Listed = { id: number; round: number; dueDate: string; memo: string };
 
@@ -32,14 +32,14 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
           body: { studyDate, startTime: '09:00', endTime: '10:00', memo, status: 'done' },
         });
         assert.equal(created.status, 201);
-        return (created.data.studyLog as { id: number }).id;
+        return (created.data['studyLog'] as { id: number }).id;
       };
       // Other test files may have due reviews in the test DB, so only this year's rows count.
       const listed = async () => {
         const { status, data } = await call('/api/reviews/today');
         assert.equal(status, 200);
-        assert.equal(data.today, today);
-        return (data.reviews as Listed[]).filter((r) => r.dueDate.startsWith(year));
+        assert.equal(data['today'], today);
+        return (data['reviews'] as Listed[]).filter((r) => r.dueDate.startsWith(year));
       };
       const complete = (id: number) => call(`/api/reviews/${id}/complete`, { method: 'POST' });
 
@@ -79,10 +79,10 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
           assert.deepEqual([review?.round, review?.dueDate], [round, due]);
           const { status, data } = await complete(review!.id);
           assert.equal(status, 200);
-          assert.equal(data.completedOn, due);
+          assert.equal(data['completedOn'], due);
           assert.deepEqual(
-            data.next,
-            index < 4 ? { round: round + 1, dueDate: expected[index + 1][1] } : null,
+            data['next'],
+            index < 4 ? { round: round + 1, dueDate: expected[index + 1]![1] } : null,
           );
           assert.equal((await listed()).filter((r) => r.memo === '끝까지').length, 0);
         }
@@ -98,7 +98,7 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
         today = `${year}-08-10`;
         const review = (await listed()).find((r) => r.memo === '늦은 복습')!;
         const { data } = await complete(review.id);
-        assert.deepEqual(data.next, { round: 2, dueDate: `${year}-08-12` });
+        assert.deepEqual(data['next'], { round: 2, dueDate: `${year}-08-12` });
         const { rows } = await pool.query(
           `SELECT due_date AS due, original_due_date AS original, completed_on AS completed
            FROM reviews WHERE id = $1`,
@@ -118,7 +118,7 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
         const answers = await Promise.all([complete(review.id), complete(review.id)]);
         assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
         assert.equal(
-          answers.find((a) => a.status === 409)?.data.error,
+          answers.find((a) => a.status === 409)?.data['error'],
           'This review is already completed',
         );
         const { rows } = await pool.query(
@@ -179,7 +179,7 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
                WHERE wait_event_type = 'Lock'
                  AND query = 'SELECT 1 FROM study_logs WHERE id = $1 FOR UPDATE'`,
             );
-            waiting = rows[0].waiting;
+            waiting = rows[0]!.waiting;
             if (!waiting) await new Promise((resolve) => setTimeout(resolve, 50));
           }
           assert.ok(waiting, 'the completion should wait for the study log lock');
@@ -201,7 +201,7 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
           'DELETE FROM reviews WHERE study_log_id = $1 AND round = 1 AND completed_on IS NULL',
         ]);
         assert.equal(status, 404);
-        assert.equal(data.error, 'Review not found');
+        assert.equal(data['error'], 'Review not found');
         const { rows } = await pool.query('SELECT 1 FROM reviews WHERE study_log_id = $1', [logId]);
         assert.deepEqual(rows, []);
       });
@@ -219,13 +219,13 @@ test('today lists due reviews until they are completed', { skip: !url }, async (
       await t.test('a review that does not exist answers an English 404', async () => {
         const { status, data } = await complete(999_999_999_999_998);
         assert.equal(status, 404);
-        assert.equal(data.error, 'Review not found');
+        assert.equal(data['error'], 'Review not found');
       });
 
       await t.test('an invalid id answers an English 400', async () => {
         const { status, data } = await call('/api/reviews/abc/complete', { method: 'POST' });
         assert.equal(status, 400);
-        assert.equal(data.error, 'Invalid review ID');
+        assert.equal(data['error'], 'Invalid review ID');
       });
     },
     { today: () => today },

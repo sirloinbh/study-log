@@ -166,7 +166,7 @@ export function createApp(
     solvedAcRoutes(
       pool,
       options.solvedAcClient ?? solvedAcClient(),
-      () => options.solvedAcHandle ?? process.env.SOLVEDAC_HANDLE,
+      () => options.solvedAcHandle ?? process.env['SOLVEDAC_HANDLE'],
     ),
   );
   app.use(
@@ -174,7 +174,7 @@ export function createApp(
     leetCodeRoutes(
       pool,
       options.leetCodeClient ?? leetCodeClient(),
-      () => options.leetCodeUsername ?? process.env.LEETCODE_USERNAME,
+      () => options.leetCodeUsername ?? process.env['LEETCODE_USERNAME'],
     ),
   );
   // Before '/api/coding', where 'goals' would be read as a problem route.

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -21,7 +21,7 @@ test(
     await withApi(pool, async (call) => {
       const { status, data } = await call('/api/health');
       assert.equal(status, 200);
-      assert.equal(data.ok, true);
+      assert.equal(data['ok'], true);
     });
   },
 );

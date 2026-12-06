@@ -152,7 +152,7 @@ const send = (res: Response, reply: Reply) =>
 
 export function textbookContentRoutes(pool: Pool, storage: FileStorage) {
   const router = Router({ mergeParams: true });
-  const textbookOf = (params: Record<string, string>) => parseId(params.textbookId, 'textbook');
+  const textbookOf = (params: Record<string, string>) => parseId(params['textbookId'], 'textbook');
 
   router.get('/', async (req, res) => {
     const textbookId = textbookOf(req.params);

@@ -157,7 +157,7 @@ function serve(initial: Row[] = [], options: Options = {}) {
     }
     if (options.rejectDelete)
       return { status: options.rejectDelete.status, body: { error: options.rejectDelete.error } };
-    const gone = new Set([rows[index].id]);
+    const gone = new Set([rows[index]!.id]);
     for (const row of rows) if (row.parentId !== null && gone.has(row.parentId)) gone.add(row.id);
     rows.splice(0, rows.length, ...rows.filter((row) => !gone.has(row.id)));
     return { status: 204 };
@@ -276,7 +276,7 @@ test('adding a chapter and a section posts them and reloads the tree', async () 
   fill('Contents title', '덧셈');
   saveEditor();
   await waitFor(() => expect(treeShape()).toBe('1 벡터[1.1 덧셈]'));
-  expect(calls(api, 'POST')[1].body).toEqual({ number: '1.1', title: '덧셈', parentId: 100 });
+  expect(calls(api, 'POST')[1]!.body).toEqual({ number: '1.1', title: '덧셈', parentId: 100 });
 });
 
 test('editing an entry saves its number and title with PUT', async () => {

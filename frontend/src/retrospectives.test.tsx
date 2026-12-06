@@ -63,7 +63,7 @@ function server(initial: Retro[] = [], options: Options = {}) {
       if (options.failPeriod) return { status: 500, body: { error: 'Server error' } };
       if (options.failReload && api.requests.filter(isPeriod).length > 1)
         return { status: 500, body: { error: 'Server error' } };
-      const { from, to } = periodOf(period[1], period[2]);
+      const { from, to } = periodOf(period[1]!, period[2]!);
       return {
         body: {
           kind: period[1],
@@ -87,10 +87,10 @@ function server(initial: Retro[] = [], options: Options = {}) {
       return { status: 204 };
     }
     const saved = {
-      id: index < 0 ? nextId++ : rows[index].id,
+      id: index < 0 ? nextId++ : rows[index]!.id,
       kind: one[1],
       from: one[2],
-      to: periodOf(one[1], one[2]).to,
+      to: periodOf(one[1]!, one[2]!).to,
       body: (body as { body: string }).body,
       updatedAt: '2026-10-23 21:00',
     };
@@ -184,7 +184,7 @@ describe('retrospectives', () => {
     expect(await screen.findByText(/Weekly · Oct 18 – Oct 24, 2026/)).toBeInTheDocument();
     type('고쳐 쓴 회고');
     submit();
-    await waitFor(() => expect(api.rows[0].body).toBe('고쳐 쓴 회고'));
+    await waitFor(() => expect(api.rows[0]!.body).toBe('고쳐 쓴 회고'));
     expect(api.rows).toHaveLength(1);
   });
 
@@ -301,7 +301,7 @@ describe('retrospectives', () => {
     type('Drafted by Claude, edited');
     submit();
     await waitFor(() => expect(api.rows).toHaveLength(1));
-    expect(api.rows[0].body).toBe('Drafted by Claude, edited');
+    expect(api.rows[0]!.body).toBe('Drafted by Claude, edited');
   });
 
   test('a draft over written text asks before it replaces it', async () => {
@@ -411,7 +411,7 @@ describe('retrospectives', () => {
     const hours = Array.from(patternEl().querySelectorAll<HTMLElement>('[data-hour]'));
     expect(hours).toHaveLength(24);
     expect(hours.filter((hour) => hour.hasAttribute('data-top'))).toEqual([hours[21]]);
-    expect(hours[0].title).toBe('00:00–01:00: 1 h');
+    expect(hours[0]!.title).toBe('00:00–01:00: 1 h');
     // Moving to another week asks for its pattern.
     await move('Previous week', 'Oct 11 – Oct 17, 2026 Weekly retrospective');
     await waitFor(() => expect(api.patterns.at(-1)).toBe('2026-10-11~2026-10-17'));

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Log = {
   id: number;
@@ -39,7 +39,7 @@ test(
       const newBook = async (title: string) =>
         (
           (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} ${title}` } }))
-            .data.textbook as { id: number }
+            .data['textbook'] as { id: number }
         ).id;
       const addContent = async (bookId: number, title: string, number: string, parentId?: number) =>
         (
@@ -48,7 +48,7 @@ test(
               method: 'POST',
               body: { title, number, parentId },
             })
-          ).data.content as { id: number }
+          ).data['content'] as { id: number }
         ).id;
       const linear = await newBook('선형대수');
       const calculus = await newBook('미적분');
@@ -62,7 +62,7 @@ test(
         body: { ...session, textbookId: linear, contentId: section },
       });
       assert.equal(linked.status, 201);
-      const log = linked.data.studyLog as Log;
+      const log = linked.data['studyLog'] as Log;
       assert.deepEqual(
         [log.textbookId, log.textbookTitle, log.contentId, log.contentNumber, log.contentTitle],
         [linear, `${prefix} 선형대수`, section, '1.2', '내적'],
@@ -71,7 +71,7 @@ test(
         method: 'POST',
         body: { ...session, startTime: '11:00', endTime: '12:00', textbookId: calculus },
       });
-      assert.equal((bookOnly.data.studyLog as Log).contentId, null);
+      assert.equal((bookOnly.data['studyLog'] as Log).contentId, null);
       await call('/api/study-logs', {
         method: 'POST',
         body: { ...session, startTime: '13:00', endTime: '14:00' },
@@ -84,60 +84,63 @@ test(
       ] as const) {
         const refused = await call('/api/study-logs', { method: 'POST', body });
         assert.equal(refused.status, 400);
-        assert.equal(refused.data.error, message);
+        assert.equal(refused.data['error'], message);
         // Updating to the same references is refused too and leaves the log as it was.
         const refusedUpdate = await call(`/api/study-logs/${log.id}`, { method: 'PUT', body });
         assert.equal(refusedUpdate.status, 400);
-        assert.equal(refusedUpdate.data.error, message);
+        assert.equal(refusedUpdate.data['error'], message);
       }
-      const unchanged = (await call(`/api/study-logs/${log.id}`)).data.studyLog as Log;
+      const unchanged = (await call(`/api/study-logs/${log.id}`)).data['studyLog'] as Log;
       assert.equal(unchanged.contentId, section);
 
       // A textbook without logs filters to an empty list.
       const unused = await newBook('기록 없음');
-      assert.deepEqual((await call(`/api/study-logs?textbookId=${unused}`)).data.studyLogs, []);
+      assert.deepEqual((await call(`/api/study-logs?textbookId=${unused}`)).data['studyLogs'], []);
 
       // Filter by textbook, alone and with a date.
-      const ofLinear = (await call(`/api/study-logs?textbookId=${linear}`)).data.studyLogs as Log[];
+      const ofLinear = (await call(`/api/study-logs?textbookId=${linear}`)).data[
+        'studyLogs'
+      ] as Log[];
       assert.deepEqual(
         ofLinear.map((item) => item.id),
         [log.id],
       );
-      const dayOfCalculus = (await call(`/api/study-logs?date=${day}&textbookId=${calculus}`)).data
-        .studyLogs as Log[];
+      const dayOfCalculus = (await call(`/api/study-logs?date=${day}&textbookId=${calculus}`)).data[
+        'studyLogs'
+      ] as Log[];
       assert.deepEqual(
         dayOfCalculus.map((item) => item.textbookId),
         [calculus],
       );
-      const wholeDay = (await call(`/api/study-logs?date=${day}`)).data.studyLogs as Log[];
+      const wholeDay = (await call(`/api/study-logs?date=${day}`)).data['studyLogs'] as Log[];
       assert.equal(wholeDay.length, 3);
 
       // What a log points to cannot be deleted: the textbook, the section or its chapter.
       const blockedBook = await call(`/api/textbooks/${linear}`, { method: 'DELETE' });
       assert.equal(blockedBook.status, 409);
       assert.equal(
-        blockedBook.data.error,
+        blockedBook.data['error'],
         'A textbook with a study log or schedule attached cannot be deleted',
       );
       for (const id of [section, chapter]) {
         const blocked = await call(`/api/textbooks/${linear}/contents/${id}`, { method: 'DELETE' });
         assert.equal(blocked.status, 409, `content ${id}`);
         assert.equal(
-          blocked.data.error,
+          blocked.data['error'],
           'A contents entry with a study log or schedule attached cannot be deleted',
         );
       }
-      const stillThere = (await call(`/api/textbooks/${linear}/contents`)).data.contents as {
+      const stillThere = (await call(`/api/textbooks/${linear}/contents`)).data['contents'] as {
         children: unknown[];
       }[];
-      assert.equal(stillThere[0].children.length, 1, 'a blocked delete changes nothing');
+      assert.equal(stillThere[0]!.children.length, 1, 'a blocked delete changes nothing');
 
       // Once the log points elsewhere, the chapter and then the textbook can go.
       const moved = await call(`/api/study-logs/${log.id}`, {
         method: 'PUT',
         body: { ...session, textbookId: linear },
       });
-      assert.equal((moved.data.studyLog as Log).contentId, null);
+      assert.equal((moved.data['studyLog'] as Log).contentId, null);
       assert.equal(
         (await call(`/api/textbooks/${linear}/contents/${chapter}`, { method: 'DELETE' })).status,
         204,

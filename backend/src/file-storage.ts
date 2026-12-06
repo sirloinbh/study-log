@@ -79,7 +79,7 @@ function explain(error: unknown): never {
 // made on first use, so the server starts (and the rest of the app works) without them; until they
 // are set, only file requests fail.
 export function s3Storage(
-  settings: S3Settings = { bucket: process.env.FILE_BUCKET, region: process.env.AWS_REGION },
+  settings: S3Settings = { bucket: process.env['FILE_BUCKET'], region: process.env['AWS_REGION'] },
   client?: Pick<S3Client, 'send'>,
 ): FileStorage {
   let s3 = client;

@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Node = {
   id: number;
@@ -42,7 +42,7 @@ test(
       const newBook = async (title: string) =>
         (
           (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} ${title}` } }))
-            .data.textbook as { id: number }
+            .data['textbook'] as { id: number }
         ).id;
       const bookId = await newBook('선형대수');
       const path = `/api/textbooks/${bookId}/contents`;
@@ -53,12 +53,12 @@ test(
         });
         expectResponse(operations, 'POST /api/textbooks/:textbookId/contents', { status, data });
         assert.equal(status, 201, title);
-        return data.content as Node;
+        return data['content'] as Node;
       };
       const tree = async () => {
         const answer = await call(path);
         expectResponse(operations, 'GET /api/textbooks/:textbookId/contents', answer);
-        return answer.data.contents as Node[];
+        return answer.data['contents'] as Node[];
       };
 
       assert.deepEqual(await tree(), [], 'a new textbook has no contents');
@@ -72,7 +72,7 @@ test(
       const ch2 = await add('행렬', '2');
       const s11 = await add('벡터의 덧셈', '1.1', ch1.id);
       await add('내적', '1.2', ch1.id);
-      await add('정규 직교', '1.2.1', (await tree())[0].children[1].id);
+      await add('정규 직교', '1.2.1', (await tree())[0]!.children[1]!.id);
       assert.equal(
         outline(await tree()),
         '1 벡터[1.1 벡터의 덧셈|1.2 내적[1.2.1 정규 직교]]|2 행렬',
@@ -90,7 +90,7 @@ test(
       );
 
       // Reordering sends every sibling once; partial or foreign lists are rejected.
-      const ch2Children = (await tree())[1].children.map((n) => n.id);
+      const ch2Children = (await tree())[1]!.children.map((n) => n.id);
       const reversed = [...ch2Children].reverse();
       const reordered = await call(`${path}/order`, {
         method: 'PUT',
@@ -99,7 +99,7 @@ test(
       expectResponse(operations, 'PUT /api/textbooks/:textbookId/contents/order', reordered);
       assert.equal(reordered.status, 200);
       assert.deepEqual(
-        (reordered.data.contents as Node[])[1].children.map((n) => n.id),
+        (reordered.data['contents'] as Node[])[1]!.children.map((n) => n.id),
         reversed,
       );
       for (const ids of [reversed.slice(1), [...reversed.slice(1), s11.id]]) {
@@ -108,7 +108,7 @@ test(
           body: { parentId: ch2.id, ids },
         });
         assert.equal(rejected.status, 400);
-        assert.equal(rejected.data.error, 'Send every entry under the same parent exactly once');
+        assert.equal(rejected.data['error'], 'Send every entry under the same parent exactly once');
       }
       const topLevel = await call(`${path}/order`, {
         method: 'PUT',
@@ -116,7 +116,7 @@ test(
       });
       assert.equal(topLevel.status, 200);
       assert.deepEqual(
-        (topLevel.data.contents as Node[]).map((n) => n.title),
+        (topLevel.data['contents'] as Node[]).map((n) => n.title),
         ['행렬', '벡터'],
       );
 
@@ -126,7 +126,7 @@ test(
       });
       expectResponse(operations, 'PUT /api/textbooks/:textbookId/contents/:id', updated);
       assert.equal(updated.status, 200);
-      assert.equal((updated.data.content as Node).title, '벡터의 합');
+      assert.equal((updated.data['content'] as Node).title, '벡터의 합');
 
       // A parent from another textbook, or a content id of another textbook, is not reachable.
       const otherId = await newBook('미적분');
@@ -136,7 +136,7 @@ test(
         body: { title: '극한', parentId: ch1.id },
       });
       assert.equal(foreign.status, 400);
-      assert.equal(foreign.data.error, 'Parent contents entry not found');
+      assert.equal(foreign.data['error'], 'Parent contents entry not found');
       assert.equal(
         (await call(`${otherPath}/${s11.id}`, { method: 'PUT', body: { title: 'x' } })).status,
         404,
@@ -145,7 +145,7 @@ test(
 
       // Deleting removes the subtree and closes the gap among the remaining siblings.
       const ch1Now = (await tree())[1];
-      const removed = await call(`${path}/${ch1Now.children[0].id}`, { method: 'DELETE' });
+      const removed = await call(`${path}/${ch1Now!.children[0]!.id}`, { method: 'DELETE' });
       expectResponse(operations, 'DELETE /api/textbooks/:textbookId/contents/:id', removed);
       assert.equal(removed.status, 204);
       assert.equal(outline([(await tree())[1]]), '1 벡터[1.2 내적[1.2.1 정규 직교]]');
@@ -164,7 +164,7 @@ test(
         ['행렬'],
       );
       assert.deepEqual(
-        afterDelete[0].children.map((n) => n.id),
+        afterDelete[0]!.children.map((n) => n.id),
         reversed,
         'the other chapter keeps its order',
       );

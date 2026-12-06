@@ -71,8 +71,8 @@ const chapterOf: Record<number, { number: string; title: string }> = {
 // The names the API joins onto a saved log.
 const named = (body: { textbookId: number | null; contentId: number | null }) => ({
   textbookTitle: textbooks.find((book) => book.id === body.textbookId)?.title ?? null,
-  contentNumber: body.contentId === null ? null : chapterOf[body.contentId].number,
-  contentTitle: body.contentId === null ? null : chapterOf[body.contentId].title,
+  contentNumber: body.contentId === null ? null : chapterOf[body.contentId]!.number,
+  contentTitle: body.contentId === null ? null : chapterOf[body.contentId]!.title,
 });
 
 type Options = {
@@ -206,7 +206,7 @@ const pickedLevel = () => {
   const checked = within(understanding())
     .getAllByRole<HTMLInputElement>('radio')
     .filter((radio) => radio.checked);
-  return checked.length === 0 ? null : Number(checked[0].value);
+  return checked.length === 0 ? null : Number(checked[0]!.value);
 };
 const clearLevel = () =>
   fireEvent.click(within(understanding()).getByRole('button', { name: 'Clear understanding' }));
@@ -218,7 +218,7 @@ const pickedGoal = () => {
   const checked = within(goal())
     .getAllByRole<HTMLInputElement>('radio')
     .filter((radio) => radio.checked);
-  return checked.length === 0 ? null : checked[0].value === 'true';
+  return checked.length === 0 ? null : checked[0]!.value === 'true';
 };
 const submit = () => fireEvent.submit(entryForm());
 const heading = () => within(entryForm().parentElement!).getByRole('heading', { level: 2 });
@@ -228,7 +228,7 @@ const item = () => {
   expect(first).toBeDefined();
   return first;
 };
-const list = (name: RegExp) => within(item()).getByRole('button', { name });
+const list = (name: RegExp) => within(item()!).getByRole('button', { name });
 const methods = (api: ReturnType<typeof serve>, method: string) =>
   api.requests.filter((request) => request.method === method);
 const optionsOf = (label: string) =>
@@ -256,7 +256,7 @@ async function open(api: ReturnType<typeof serve>) {
 test('recent logs show date, time range, computed duration, status and memo', async () => {
   const api = serve([morning]);
   await open(api);
-  const line = within(item());
+  const line = within(item()!);
   for (const part of ['2026-10-21', '09:00–10:30', '1 h 30 min', 'Done', '선형대수 2장 행렬 곱']) {
     expect(line.getByText(part)).toBeInTheDocument();
   }
@@ -268,10 +268,10 @@ test('a memo is written in Markdown with a preview and shown rendered in the lis
   const api = serve([{ ...morning, memo: '# 행렬\n- 곱셈' }]);
   await open(api);
   // The list renders the memo as Markdown, cut to a few lines.
-  const listed = within(item());
+  const listed = within(item()!);
   expect(listed.getByRole('heading', { name: '행렬' })).toBeInTheDocument();
   expect(listed.getByRole('listitem')).toHaveTextContent('곱셈');
-  expect(item().querySelector('.memo.clamp')).not.toBeNull();
+  expect(item()!.querySelector('.memo.clamp')).not.toBeNull();
 
   const preview = () => screen.queryByRole('region', { name: 'Memo preview' });
   expect(preview()).toBeNull();
@@ -338,7 +338,7 @@ test('entering a session previews its duration and saving adds it to the list', 
   // The list is reloaded from the server after saving.
   await waitFor(() => expect(items()).toHaveLength(1));
   await waitFor(() => expect(api.requests[2]?.method).toBe('GET'));
-  const line = within(item());
+  const line = within(item()!);
   expect(line.getByText('23:20–00:50')).toBeInTheDocument();
   expect(line.getByText('1 h 30 min')).toBeInTheDocument();
   expect(line.getByText('In progress')).toBeInTheDocument();
@@ -452,8 +452,8 @@ test('editing a log fills the form and saves it with PUT', async () => {
       studyType: 'new',
     },
   });
-  await waitFor(() => expect(within(item()).getByText('09:00–11:00')).toBeInTheDocument());
-  expect(within(item()).getByText('2 h')).toBeInTheDocument();
+  await waitFor(() => expect(within(item()!).getByText('09:00–11:00')).toBeInTheDocument());
+  expect(within(item()!).getByText('2 h')).toBeInTheDocument();
   expect(heading()).toHaveTextContent(/Add a study log/);
   // Back to a new entry for today, not the edited log's date.
   expect(field('Study date').value).toBe(today);
@@ -534,7 +534,7 @@ test('a failed reload after saving keeps the list already on screen', async () =
   submit();
   expect(await screen.findByText('Saved')).toHaveAttribute('role', 'status');
   expect(await findAlert()).toHaveTextContent(/Could not load the recent logs/);
-  expect(within(item()).getByText('09:00–10:30')).toBeInTheDocument();
+  expect(within(item()!).getByText('09:00–10:30')).toBeInTheDocument();
 });
 
 test('an unreachable server shows the connection message', async () => {
@@ -593,10 +593,10 @@ test('a 404 when deleting a log shows the server message and reloads the list', 
   const api = serve([morning, evening]);
   await open(api);
   const [first, second] = items();
-  expect(within(first).getByText('2026-10-21')).toBeInTheDocument();
+  expect(within(first!).getByText('2026-10-21')).toBeInTheDocument();
   // The evening log disappears on the server before it is deleted here.
   api.logs.splice(1, 1);
-  fireEvent.click(within(second).getByRole('button', { name: /Delete log/ }));
+  fireEvent.click(within(second!).getByRole('button', { name: /Delete log/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   expect(await findAlert()).toHaveTextContent(/Study log not found/);
   await waitFor(() => expect(items()).toHaveLength(1));
@@ -656,7 +656,7 @@ test('a log can be linked to a textbook and one of its chapters', async () => {
   submit();
 
   await waitFor(() => expect(items()).toHaveLength(1));
-  const post = methods(api, 'POST')[0].body as { textbookId: number; contentId: number };
+  const post = methods(api, 'POST')[0]!.body as { textbookId: number; contentId: number };
   expect([post.textbookId, post.contentId]).toEqual([1, 12]);
   expect(item()).toHaveTextContent(/선형대수 · 1\.2 내적/);
   // The next entry keeps neither link.
@@ -682,7 +682,7 @@ test('several finished chapters and sections are picked, saved and shown again (
   fill('End', '10:00');
   submit();
   await waitFor(() => expect(items()).toHaveLength(1));
-  const post = methods(api, 'POST')[0].body as { finishedContentIds: number[] };
+  const post = methods(api, 'POST')[0]!.body as { finishedContentIds: number[] };
   expect(post.finishedContentIds).toEqual([12, 11]);
   // The next entry starts with nothing ticked.
   expect(screen.queryByRole('group', { name: 'Finished chapters and sections' })).toBeNull();
@@ -732,7 +732,7 @@ test('editing a linked log fills in its textbook and chapter', async () => {
   fill('Chapter/section', '');
   submit();
   await waitFor(() => expect(methods(api, 'PUT')).toHaveLength(1));
-  const body = methods(api, 'PUT')[0].body as { textbookId: number; contentId: number | null };
+  const body = methods(api, 'PUT')[0]!.body as { textbookId: number; contentId: number | null };
   expect(body.textbookId).toBe(1);
   expect(body.contentId).toBeNull();
   await waitFor(() => expect(item()).not.toHaveTextContent(/벡터/));
@@ -770,8 +770,8 @@ test('the self-assessment is saved with the log and shown in the list', async ()
   expect(pickedGoal()).toBe(false);
   submit();
   await waitFor(() => expect(items()).toHaveLength(1));
-  const post = methods(api, 'POST')[0].body as Record<string, unknown>;
-  expect([post.understanding, post.goalAchieved]).toEqual([4, false]);
+  const post = methods(api, 'POST')[0]!.body as Record<string, unknown>;
+  expect([post['understanding'], post['goalAchieved']]).toEqual([4, false]);
   expect(post).not.toHaveProperty('difficulties');
   expect(item()).toHaveTextContent(/Understanding 4\/5 · Goal not achieved/);
   expect(item()).not.toHaveTextContent(/Difficult parts/);
@@ -796,8 +796,8 @@ test('editing a log fills in and can clear its self-assessment', async () => {
   expect(pickedGoal()).toBeNull();
   submit();
   await waitFor(() => expect(methods(api, 'PUT')).toHaveLength(1));
-  const put = methods(api, 'PUT')[0].body as Record<string, unknown>;
-  expect([put.understanding, put.goalAchieved]).toEqual([null, null]);
+  const put = methods(api, 'PUT')[0]!.body as Record<string, unknown>;
+  expect([put['understanding'], put['goalAchieved']]).toEqual([null, null]);
   await waitFor(() => expect(item()).not.toHaveTextContent(/Understanding|Goal/));
 });
 

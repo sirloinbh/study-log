@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Round = { round: number; due: string; original: string; completed: string | null };
 
@@ -45,12 +45,12 @@ test('saving a study log keeps its first review in step', { skip: !url }, async 
     const create = async (status: string) => {
       const created = await call('/api/study-logs', { method: 'POST', body: body(status) });
       assert.equal(created.status, 201);
-      return (created.data.studyLog as { id: number }).id;
+      return (created.data['studyLog'] as { id: number }).id;
     };
     const save = async (id: number, next: ReturnType<typeof body>) => {
       const saved = await call(`/api/study-logs/${id}`, { method: 'PUT', body: next });
       assert.equal(saved.status, 200);
-      assert.equal((saved.data.studyLog as { status: string }).status, next.status);
+      assert.equal((saved.data['studyLog'] as { status: string }).status, next.status);
     };
 
     await t.test('a log created as done gets round 1 the day after its study date', async () => {
@@ -86,7 +86,7 @@ test('saving a study log keeps its first review in step', { skip: !url }, async 
             `SELECT count(*) > 0 AS waiting FROM pg_stat_activity
              WHERE wait_event_type = 'Lock' AND query LIKE 'SELECT status, study_date%FOR UPDATE'`,
           );
-          waiting = rows[0].waiting;
+          waiting = rows[0]!.waiting;
           if (!waiting) await new Promise((resolve) => setTimeout(resolve, 50));
         }
         assert.ok(waiting, 'the save should wait on the locking read');
@@ -186,10 +186,10 @@ test('saving a study log keeps its first review in step', { skip: !url }, async 
         body: { ...body('done'), textbookId: 999_999_999_999_999 },
       });
       assert.equal(failed.status, 400);
-      assert.equal(failed.data.error, 'Textbook not found');
+      assert.equal(failed.data['error'], 'Textbook not found');
       assert.deepEqual(await rounds(id), []);
       const kept = await call(`/api/study-logs/${id}`);
-      assert.equal((kept.data.studyLog as { status: string }).status, 'planned');
+      assert.equal((kept.data['studyLog'] as { status: string }).status, 'planned');
 
       const marker = '저장되면 안 되는 기록';
       const rejected = await call('/api/study-logs', {

@@ -25,7 +25,7 @@ test('requests over the limit get an English 429 and never reach the database', 
       assert.equal((await call('/api/textbooks')).status, 200);
       const refused = await call('/api/textbooks');
       assert.equal(refused.status, 429);
-      assert.equal(refused.data.error, 'Too many requests. Try again in a minute.');
+      assert.equal(refused.data['error'], 'Too many requests. Try again in a minute.');
     },
     { requestsPerMinute: 2 },
   );

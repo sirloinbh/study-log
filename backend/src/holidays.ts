@@ -80,7 +80,7 @@ function monthHolidays(body: unknown, year: number, month: string): Holiday[] {
 // server starts without one.
 export function dataPortalHolidays(fetchImpl: typeof fetch = fetch): HolidayFetcher {
   return async (year) => {
-    const key = process.env.HOLIDAY_API_KEY;
+    const key = process.env['HOLIDAY_API_KEY'];
     if (!key)
       throw new HolidayError('The holiday API key (HOLIDAY_API_KEY) is not set on the server');
     // The portal issues the key in plain and in already encoded form; either may be configured.

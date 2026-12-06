@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Log = { id: number; finishedContentIds: number[] };
 type Finished = {
@@ -53,7 +53,7 @@ test(
                 method: 'POST',
                 body: { title: `${prefix} ${title}` },
               })
-            ).data.textbook as { id: number }
+            ).data['textbook'] as { id: number }
           ).id;
         const addContent = async (bookId: number, title: string, parentId?: number) =>
           (
@@ -62,7 +62,7 @@ test(
                 method: 'POST',
                 body: { title, parentId },
               })
-            ).data.content as { id: number }
+            ).data['content'] as { id: number }
           ).id;
         const book = await newBook('책');
         const other = await newBook('다른 책');
@@ -92,25 +92,25 @@ test(
             finishedContentIds: [s12, ch1, s11, s11],
           });
           assert.equal(first.status, 201, JSON.stringify(first.data));
-          const created = first.data.studyLog as Log;
+          const created = first.data['studyLog'] as Log;
           assert.deepEqual(
             created.finishedContentIds,
             [ch1, s11, s12].sort((a, b) => a - b),
           );
-          const fetched = (await call(`/api/study-logs/${created.id}`)).data.studyLog as Log;
+          const fetched = (await call(`/api/study-logs/${created.id}`)).data['studyLog'] as Log;
           assert.deepEqual(fetched.finishedContentIds, created.finishedContentIds);
           const edited = await save(
             { studyDate: '8060-03-02', textbookId: book, finishedContentIds: [ch2] },
             'PUT',
             `/${created.id}`,
           );
-          assert.deepEqual((edited.data.studyLog as Log).finishedContentIds, [ch2]);
+          assert.deepEqual((edited.data['studyLog'] as Log).finishedContentIds, [ch2]);
           const cleared = await save(
             { studyDate: '8060-03-02', textbookId: book },
             'PUT',
             `/${created.id}`,
           );
-          assert.deepEqual((cleared.data.studyLog as Log).finishedContentIds, []);
+          assert.deepEqual((cleared.data['studyLog'] as Log).finishedContentIds, []);
         });
 
         await t.test(
@@ -122,10 +122,10 @@ test(
               finishedContentIds: [otherChapter],
             });
             assert.equal(wrong.status, 400);
-            assert.match(String(wrong.data.error), /Contents entry not found/);
+            assert.match(String(wrong.data['error']), /Contents entry not found/);
             const none = await save({ studyDate: '8060-03-02', finishedContentIds: [ch1] });
             assert.equal(none.status, 400);
-            assert.match(String(none.data.error), /Choose a textbook/);
+            assert.match(String(none.data['error']), /Choose a textbook/);
           },
         );
 
@@ -173,13 +173,17 @@ test(
           const books = await call(`/api/stats/textbooks?textbookId=${book}`);
           assert.equal(books.status, 200, JSON.stringify(books.data));
           const row = (
-            books.data.textbooks as { completedSections: number; totalSections: number }[]
+            books.data['textbooks'] as { completedSections: number; totalSections: number }[]
           )[0];
-          assert.deepEqual([row.completedSections, row.totalSections], [2, 2]);
+          assert.deepEqual([row!.completedSections, row!.totalSections], [2, 2]);
           const days = await call('/api/stats/finished-days?from=8060-03-01&to=8060-03-10');
           expectResponse(operations, 'GET /api/stats/finished-days', days);
           assert.equal(days.status, 200, JSON.stringify(days.data));
-          const daily = days.data.daily as { date: string; chapters: number; sections: number }[];
+          const daily = days.data['daily'] as {
+            date: string;
+            chapters: number;
+            sections: number;
+          }[];
           assert.equal(daily.length, 10);
           assert.deepEqual(
             daily.find((day) => day.date === '8060-03-03'),

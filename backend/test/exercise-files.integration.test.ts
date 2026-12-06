@@ -8,7 +8,7 @@ import { storedKeys } from '../src/exercise-files.js';
 import { type FileStorage, FileStorageError } from '../src/file-storage.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type StoredFile = {
   id: number;
@@ -72,19 +72,19 @@ test(
       async (call) => {
         const book = (
           await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 선형대수` } })
-        ).data.textbook as { id: number };
+        ).data['textbook'] as { id: number };
         const content = (
           await call(`/api/textbooks/${book.id}/contents`, {
             method: 'POST',
             body: { title: '1장' },
           })
-        ).data.content as { id: number };
+        ).data['content'] as { id: number };
         const exercise = (
           await call(`/api/textbooks/${book.id}/contents/${content.id}/exercises`, {
             method: 'POST',
             body: { number: '1.2', body: '행렬 A의 역행렬을 구하라.' },
           })
-        ).data.exercise as { id: number };
+        ).data['exercise'] as { id: number };
         const files = `/api/exercises/${exercise.id}/files`;
         const upload = (bytes: Buffer, role: string, name: string, path = files) =>
           call(path, { method: 'POST', form: form(bytes, role, name), headers: app });
@@ -93,7 +93,7 @@ test(
 
         const problem = await upload(pdf, 'problem', '1장 문제.pdf');
         assert.equal(problem.status, 201);
-        const saved = problem.data.file as StoredFile;
+        const saved = problem.data['file'] as StoredFile;
         assert.deepEqual(
           { ...saved, id: 0, createdAt: '' },
           {
@@ -108,7 +108,7 @@ test(
         );
         assert.match(saved.createdAt, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
         // The type comes from the bytes: a PNG sent with a .jpg name is stored as a PNG.
-        const answer = (await upload(png, 'answer', '답.jpg')).data.file as StoredFile;
+        const answer = (await upload(png, 'answer', '답.jpg')).data['file'] as StoredFile;
         assert.equal(answer.contentType, 'image/png');
 
         // Each file is its own S3 object under the exercise, named by a random id, not the name.
@@ -117,7 +117,7 @@ test(
         for (const key of keys)
           assert.match(key, new RegExp(`^exercises/${exercise.id}/[0-9a-f-]{36}\\.(pdf|png)$`));
 
-        const listed = (await call(files)).data.files as StoredFile[];
+        const listed = (await call(files)).data['files'] as StoredFile[];
         assert.deepEqual(
           listed.map((file) => [file.id, file.role, file.name]),
           [
@@ -125,7 +125,7 @@ test(
             [answer.id, 'answer', '답.jpg'],
           ],
         );
-        assert.deepEqual((await call(`/api/exercise-files/${saved.id}`)).data.file, saved);
+        assert.deepEqual((await call(`/api/exercise-files/${saved.id}`)).data['file'], saved);
 
         const read = await call(`/api/exercise-files/${saved.id}/content`);
         assert.equal(read.status, 200);
@@ -140,7 +140,7 @@ test(
         // Unknown exercise or file.
         assert.equal((await call('/api/exercises/999999999999/files')).status, 404);
         const missing = await upload(pdf, 'problem', 'a.pdf', '/api/exercises/999999999999/files');
-        assert.deepEqual([missing.status, missing.data.error], [404, 'Exercise not found']);
+        assert.deepEqual([missing.status, missing.data['error']], [404, 'Exercise not found']);
         assert.equal(objects.size, 2, 'nothing is stored for an exercise that does not exist');
         for (const path of ['', '/content'])
           assert.equal((await call(`/api/exercise-files/999999999999${path}`)).status, 404);
@@ -148,9 +148,12 @@ test(
         // A storage failure answers with its own status and saves no row.
         failing.put = true;
         const refused = await upload(pdf, 'problem', 'b.pdf');
-        assert.deepEqual([refused.status, refused.data.error], [503, 'File storage is not set up']);
+        assert.deepEqual(
+          [refused.status, refused.data['error']],
+          [503, 'File storage is not set up'],
+        );
         failing.put = false;
-        assert.equal(((await call(files)).data.files as StoredFile[]).length, 2);
+        assert.equal(((await call(files)).data['files'] as StoredFile[]).length, 2);
 
         // Deleting commits the row first (#335); when S3 then refuses, the delete still stands, no row
         // points at a missing file, and the key left behind is logged for the sweep.
@@ -167,7 +170,7 @@ test(
           console.error = original;
           failing.remove = false;
         }
-        assert.equal(((await call(files)).data.files as StoredFile[]).length, 1);
+        assert.equal(((await call(files)).data['files'] as StoredFile[]).length, 1);
         assert.equal((await call(`/api/exercise-files/${answer.id}`)).status, 404);
         assert.equal(objects.size, 2);
         const orphaned = logged
@@ -180,7 +183,7 @@ test(
         // A row whose object is gone answers 404 for the content, not a server error.
         objects.clear();
         const gone = await call(`/api/exercise-files/${saved.id}/content`);
-        assert.deepEqual([gone.status, gone.data.error], [404, 'The stored file is missing']);
+        assert.deepEqual([gone.status, gone.data['error']], [404, 'The stored file is missing']);
 
         // Rows go with their exercise.
         await call(`/api/exercises/${exercise.id}`, { method: 'DELETE' });
@@ -328,20 +331,20 @@ test(
       await pool.query<{ id: number }>('INSERT INTO textbooks (title) VALUES ($1) RETURNING id', [
         `${prefix} 선형대수`,
       ])
-    ).rows[0].id;
+    ).rows[0]!.id;
     const content = (
       await pool.query<{ id: number }>(
         `INSERT INTO textbook_contents (textbook_id, title, position) VALUES ($1, '1장', 1)
          RETURNING id`,
         [book],
       )
-    ).rows[0].id;
+    ).rows[0]!.id;
     const exercise = (
       await pool.query<{ id: number }>(
         `INSERT INTO exercises (textbook_id, content_id, body) VALUES ($1, $2, '문제') RETURNING id`,
         [book, content],
       )
-    ).rows[0].id;
+    ).rows[0]!.id;
 
     for (const owner of [
       { exerciseId: exercise },

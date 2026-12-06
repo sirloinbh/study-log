@@ -33,7 +33,7 @@ test('a state-changing request from another site is refused before the database 
             headers: { 'sec-fetch-site': site },
           });
           assert.equal(status, 403, `${site} ${path}`);
-          assert.equal(data.error, 'This request came from another site');
+          assert.equal(data['error'], 'This request came from another site');
         }
         for (const method of ['PUT', 'PATCH', 'DELETE']) {
           const { status } = await call('/api/textbooks/1', {

@@ -86,9 +86,9 @@ function server(options: Options = {}) {
     if (!match) return undefined;
     const period = match[1];
     // A held period answers late, when the test releases it.
-    const held = hold?.periods.includes(period) ? { hold: hold.until } : {};
-    return period in totals
-      ? { body: { ...statsFor(period, totals[period]), ...options.series }, ...held }
+    const held = hold?.periods.includes(period!) ? { hold: hold.until } : {};
+    return period! in totals
+      ? { body: { ...statsFor(period!, totals[period]), ...options.series }, ...held }
       : { status: 500, body: { error: 'Server error' }, ...held };
   });
 }
@@ -203,7 +203,7 @@ test('picking a period asks for it and relabels the period card', async () => {
     ['Last 3 months', '3months'],
     ['All', 'all'],
   ]) {
-    pick(label);
+    pick(label!);
     await waitFor(() => expect(askedOf(api).at(-1)).toBe(period));
   }
 });
@@ -285,9 +285,9 @@ test('the heatmap shows each day in its band with a tooltip, by week columns', a
   expect(weeks).toHaveLength(2);
   const cells = (week: Element) =>
     Array.from(week.querySelectorAll('[data-level]')).map((n) => n.getAttribute('data-level'));
-  expect(cells(weeks[0])).toEqual(['0', '1', '2', '3', '3', '4', '4']);
+  expect(cells(weeks[0]!)).toEqual(['0', '1', '2', '3', '3', '4', '4']);
   // Sunday to Tuesday, then the rest of this week is empty.
-  expect(cells(weeks[1])).toEqual(['0', '0', '2', 'future', 'future', 'future', 'future']);
+  expect(cells(weeks[1]!)).toEqual(['0', '0', '2', 'future', 'future', 'future', 'future']);
   expect(document.querySelector('[title="2026-10-09: 0 chapters · 5 sections"]')).not.toBeNull();
   expect(document.querySelector('[title="2026-10-10: 1 chapter · 8 sections"]')).not.toBeNull();
   // One summary for screen readers.

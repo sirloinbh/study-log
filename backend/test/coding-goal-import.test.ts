@@ -147,8 +147,8 @@ test('rows become items in order, with the tier, stage and topic', () => {
     position: 1,
     attempt: null,
   });
-  assert.equal(items[1].problemKey, '1000');
-  assert.equal(items[1].position, 2);
+  assert.equal(items[1]!.problemKey, '1000');
+  assert.equal(items[1]!.position, 2);
 });
 
 test('bad rows are listed with their sheet row and the reason, not dropped silently', () => {
@@ -184,8 +184,8 @@ test('a missing title gets a made-up one and a target date must be a date', () =
     withDate,
     'baekjoon',
   );
-  assert.equal(items[0].title, 'Baekjoon 1000');
-  assert.equal(items[0].targetDate, '2026-12-31');
+  assert.equal(items[0]!.title, 'Baekjoon 1000');
+  assert.equal(items[0]!.targetDate, '2026-12-31');
   assert.deepEqual(skipped, [{ row: 3, reason: 'The target date is not a date like 2026-12-01' }]);
 });
 

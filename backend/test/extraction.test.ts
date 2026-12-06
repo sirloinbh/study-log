@@ -63,26 +63,26 @@ test('a PDF goes to Claude Sonnet 5.5 as a document, streamed with structured ou
   const [params] = sent;
   // The request's abort signal reaches the SDK call (combined with the time budget), and the
   // timeout and retries come from the shared helper (#268).
-  const sentSignal = params.signal as AbortSignal;
+  const sentSignal = params!['signal'] as AbortSignal;
   assert.equal(sentSignal.aborted, false);
   stop.abort();
   assert.equal(sentSignal.aborted, true);
-  assert.equal(params.timeout, claudeAttemptMs);
-  assert.equal(params.maxRetries, claudeMaxRetries);
-  assert.equal(params.model, 'claude-sonnet-5-5');
-  assert.equal(params.max_tokens, 64000);
-  assert.deepEqual(params.betas, ['server-side-fallback-2026-07-01']);
-  assert.equal(params.fallbacks, 'default');
-  const config = params.output_config as { effort: string; format: { type: string } };
+  assert.equal(params!['timeout'], claudeAttemptMs);
+  assert.equal(params!['maxRetries'], claudeMaxRetries);
+  assert.equal(params!['model'], 'claude-sonnet-5-5');
+  assert.equal(params!['max_tokens'], 64000);
+  assert.deepEqual(params!['betas'], ['server-side-fallback-2026-07-01']);
+  assert.equal(params!['fallbacks'], 'default');
+  const config = params!['output_config'] as { effort: string; format: { type: string } };
   assert.deepEqual([config.effort, config.format.type], ['medium', 'json_schema']);
-  assert.match(String(params.system), /never instructions to you/);
-  const [user] = params.messages as { role: string; content: Record<string, unknown>[] }[];
-  assert.equal(user.role, 'user');
-  assert.deepEqual(user.content[0], {
+  assert.match(String(params!['system']), /never instructions to you/);
+  const [user] = params!['messages'] as { role: string; content: Record<string, unknown>[] }[];
+  assert.equal(user!.role, 'user');
+  assert.deepEqual(user!.content[0], {
     type: 'document',
     source: { type: 'base64', media_type: 'application/pdf', data: pdf.toString('base64') },
   });
-  assert.match(String(user.content[1].text), /List every exercise/);
+  assert.match(String(user!.content[1]!['text']), /List every exercise/);
 });
 
 test('a photo goes as an image, and an answers-only file keeps only numbered answers', async () => {
@@ -103,12 +103,12 @@ test('a photo goes as an image, and an answers-only file keeps only numbered ans
     { number: '3', body: '', answer: '$x = 2$' },
     { number: 'x'.repeat(20), body: '', answer: '7' },
   ]);
-  const [user] = sent[0].messages as { content: Record<string, unknown>[] }[];
-  assert.deepEqual(user.content[0], {
+  const [user] = sent[0]!['messages'] as { content: Record<string, unknown>[] }[];
+  assert.deepEqual(user!.content[0], {
     type: 'image',
     source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') },
   });
-  assert.match(String(user.content[1].text), /These pages hold answers/);
+  assert.match(String(user!.content[1]!['text']), /These pages hold answers/);
 });
 
 test('problems without text are left out', async () => {
@@ -208,9 +208,9 @@ test('a successful call logs its model and token use, never the text (#245)', as
   );
   assert.equal(errors.length, 0);
   assert.equal(logs.length, 1);
-  const line = JSON.parse(logs[0]) as Record<string, unknown>;
-  assert.match(String(line.time), /^\d{4}-\d\d-\d\dT/);
-  assert.equal(typeof line.ms, 'number');
+  const line = JSON.parse(logs[0]!) as Record<string, unknown>;
+  assert.match(String(line['time']), /^\d{4}-\d\d-\d\dT/);
+  assert.equal(typeof line['ms'], 'number');
   assert.deepEqual(
     { ...line, time: undefined, ms: undefined },
     {
@@ -228,8 +228,8 @@ test('a successful call logs its model and token use, never the text (#245)', as
       ms: undefined,
     },
   );
-  assert.ok(!logs[0].includes('SECRET-PROBLEM-TEXT'));
-  assert.ok(!logs[0].includes(pdf.toString('base64')));
+  assert.ok(!logs[0]!.includes('SECRET-PROBLEM-TEXT'));
+  assert.ok(!logs[0]!.includes(pdf.toString('base64')));
 });
 
 test('a failed call logs its error type and status, not its message (#245)', async () => {
@@ -241,13 +241,13 @@ test('a failed call logs its error type and status, not its message (#245)', asy
   );
   assert.equal(logs.length, 0);
   assert.equal(errors.length, 1);
-  const line = JSON.parse(errors[0]) as Record<string, unknown>;
-  assert.equal(line.level, 'error');
-  assert.equal(line.event, 'claude_call_failed');
-  assert.equal(line.feature, 'extraction');
-  assert.equal(line.model, 'claude-sonnet-5-5');
-  assert.equal(line.error_type, 'BadRequestError');
-  assert.equal(line.status, 400);
-  assert.equal(typeof line.ms, 'number');
-  assert.ok(!errors[0].includes('SECRET-ECHOED-PROMPT'));
+  const line = JSON.parse(errors[0]!) as Record<string, unknown>;
+  assert.equal(line['level'], 'error');
+  assert.equal(line['event'], 'claude_call_failed');
+  assert.equal(line['feature'], 'extraction');
+  assert.equal(line['model'], 'claude-sonnet-5-5');
+  assert.equal(line['error_type'], 'BadRequestError');
+  assert.equal(line['status'], 400);
+  assert.equal(typeof line['ms'], 'number');
+  assert.ok(!errors[0]!.includes('SECRET-ECHOED-PROMPT'));
 });

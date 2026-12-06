@@ -92,7 +92,7 @@ function fakeServer(
       if (options.failImportant) return reply(500, { error: 'Server error' });
       const query = new URLSearchParams(across[2]);
       // The picked chapter and its sections, in contents order.
-      const all = flat(contents[Number(across[1])]);
+      const all = flat(contents[Number(across[1])]!);
       const top = query.get('contentId');
       const scope = top ? flat([all.find((n) => n.id === Number(top))!]) : all;
       return reply(200, {
@@ -110,7 +110,7 @@ function fakeServer(
     if (list) {
       const [textbookId, contentId] = [Number(list[1]), Number(list[2])];
       // A chapter no longer in the contents (deleted elsewhere) is a 404, as from the API.
-      if (!flat(contents[textbookId]).some((n) => n.id === contentId))
+      if (!flat(contents[textbookId]!).some((n) => n.id === contentId))
         return reply(404, { error: 'Contents entry not found' });
       if (method === 'GET')
         return reply(200, {
@@ -124,7 +124,7 @@ function fakeServer(
     if (ofAnswer) {
       const id = Number(ofAnswer[1]);
       if (!rows.some((r) => r.id === id)) return reply(404, { error: 'Exercise not found' });
-      if (method === 'PUT') answers.set(id, String(body?.body));
+      if (method === 'PUT') answers.set(id, String(body?.['body']));
       if (method === 'DELETE') {
         if (!answers.delete(id)) return reply(404, { error: 'Answer not found' });
         return reply(204);
@@ -156,7 +156,7 @@ function fakeServer(
     if (mark) {
       const row = rows.find((r) => r.id === Number(mark[1]));
       if (!row) return reply(404, { error: 'Exercise not found' });
-      row.important = body?.important as boolean;
+      row.important = body?.['important'] as boolean;
       return reply(200, { exercise: row });
     }
     const one = path.match(/^\/api\/exercises\/(\d+)$/);
@@ -504,7 +504,7 @@ describe('exercises', () => {
 
   test('a chapter added in the contents card can be picked right away', async () => {
     await openBook(fakeServer());
-    contents[1].push({ id: 30, number: '3', title: '행렬식', children: [] });
+    contents[1]!.push({ id: 30, number: '3', title: '행렬식', children: [] });
     try {
       // Any change in the contents card reloads the tree; adding is the usual one.
       await press('Add chapter', () => section('contents'));
@@ -518,7 +518,7 @@ describe('exercises', () => {
         ),
       );
     } finally {
-      contents[1].pop();
+      contents[1]!.pop();
     }
   });
 
@@ -547,8 +547,8 @@ describe('exercises', () => {
     ).toBe(
       'Textbook: 미적분\nSection: 극한\n\n  x → 0 일 때\n\nPlease explain how to solve this exercise step by step, and mention the concepts it needs.',
     );
-    expect(contentPath(contents[1], 11)?.map((node) => node.id)).toEqual([10, 11]);
-    expect(contentPath(contents[1], 99)).toBeUndefined();
+    expect(contentPath(contents[1]!, 11)?.map((node) => node.id)).toEqual([10, 11]);
+    expect(contentPath(contents[1]!, 99)).toBeUndefined();
   });
 });
 
@@ -741,7 +741,7 @@ describe('important exercises', () => {
         ['GET', '/api/textbooks/1/contents/10/exercises'],
       ]),
     );
-    expect(api.requests[before].body).toEqual({ important: false });
+    expect(api.requests[before]!.body).toEqual({ important: false });
     await expectText(/Removed the important mark from 1 벡터 · Problem 3/, importantCard);
     await expectText(/No important problems/, importantCard);
     await waitFor(() => expect(badges(card())).toEqual([]));
@@ -758,12 +758,12 @@ describe('important exercises', () => {
 // #74: the picked chapter is deleted in another tab. Removes chapter `id` from textbook 1's
 // contents for the test and puts it back afterwards.
 async function withoutChapter(id: number, run: () => Promise<void>) {
-  const index = contents[1].findIndex((node) => node.id === id);
-  const [removed] = contents[1].splice(index, 1);
+  const index = contents[1]!.findIndex((node) => node.id === id);
+  const [removed] = contents[1]!.splice(index, 1);
   try {
     await run();
   } finally {
-    contents[1].splice(index, 0, removed);
+    contents[1]!.splice(index, 0, removed!);
   }
 }
 

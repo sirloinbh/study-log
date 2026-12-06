@@ -157,8 +157,8 @@ test('exports are downloads with the right headers, and the range is passed to t
       assert.equal(csv.headers.get('x-content-type-options'), 'nosniff');
       assert.ok(csv.bytes.toString().startsWith(`${bom}id,date,start,end,minutes`));
       assert.match(csv.bytes.toString(), /\r\n1,2026-11-22,,,,,,,,,,,,"a,b"\r\n$/);
-      assert.deepEqual(queries[0].values, ['2026-11-01', '2026-11-30']);
-      assert.match(queries[0].text, /l\.study_date >= \$1 AND l\.study_date <= \$2/);
+      assert.deepEqual(queries[0]!.values, ['2026-11-01', '2026-11-30']);
+      assert.match(queries[0]!.text, /l\.study_date >= \$1 AND l\.study_date <= \$2/);
 
       queries.length = 0;
       const all = await call('/api/export/retrospectives.md');
@@ -169,15 +169,15 @@ test('exports are downloads with the right headers, and the range is passed to t
         all.headers.get('content-disposition'),
         'attachment; filename="retrospectives-2026-11-23.md"',
       );
-      assert.deepEqual(queries[0].values, []);
-      assert.doesNotMatch(queries[0].text, /WHERE/);
+      assert.deepEqual(queries[0]!.values, []);
+      assert.doesNotMatch(queries[0]!.text, /WHERE/);
 
       queries.length = 0;
       const exercises = await call('/api/export/exercises.md?from=2026-11-05');
       expectResponse(operations, 'GET /api/export/exercises.md', exercises);
       assert.equal(exercises.status, 200);
-      assert.deepEqual(queries[0].values, ['2026-11-05']);
-      assert.match(queries[0].text, /Asia\/Seoul/);
+      assert.deepEqual(queries[0]!.values, ['2026-11-05']);
+      assert.match(queries[0]!.text, /Asia\/Seoul/);
     },
     { today: () => '2026-11-23' },
   );
@@ -194,10 +194,10 @@ test('a bad range is refused before the database is asked', async () => {
       const bad = await call(`/api/export/${path}?from=2026/11/01`);
       expectResponse(operations, `GET /api/export/${path}`, bad);
       assert.equal(bad.status, 400);
-      assert.match(String(bad.data.error), /The date must be in YYYY-MM-DD format/);
+      assert.match(String(bad.data['error']), /The date must be in YYYY-MM-DD format/);
       const order = await call(`/api/export/${path}?from=2026-11-30&to=2026-11-01`);
       assert.equal(order.status, 400);
-      assert.match(String(order.data.error), /The start date cannot be after the end date/);
+      assert.match(String(order.data['error']), /The start date cannot be after the end date/);
     }
   });
 });

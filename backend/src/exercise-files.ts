@@ -198,7 +198,7 @@ export function exerciseFileRoutes(
   const uploads = createGate(uploadSlots);
 
   router.get('/', async (req, res) => {
-    const id = parseId((req.params as Record<string, string>).id, 'exercise');
+    const id = parseId((req.params as Record<string, string>)['id'], 'exercise');
     const exercise = await pool.query('SELECT 1 FROM exercises WHERE id = $1', [id]);
     if (!exercise.rowCount) return void res.status(404).json(notFound);
     const { rows } = await pool.query(
@@ -215,7 +215,7 @@ export function exerciseFileRoutes(
       return void res.status(403).json({ error: 'Upload files from the study log app' });
     if (!req.is('multipart/form-data'))
       return void res.status(415).json({ error: 'Send the file as multipart/form-data' });
-    const id = parseId((req.params as Record<string, string>).id, 'exercise');
+    const id = parseId((req.params as Record<string, string>)['id'], 'exercise');
     // Before reading the body, so a request for an exercise that does not exist, or one that is
     // already full, never holds up to 20 MB in memory. The insert below checks again under a lock.
     const exercise = await pool.query('SELECT 1 FROM exercises WHERE id = $1', [id]);
@@ -229,7 +229,7 @@ export function exerciseFileRoutes(
     }
     try {
       if (!(await receive(req, res))) return;
-      const role = roleInput.parse((req.body as Record<string, unknown> | undefined)?.role);
+      const role = roleInput.parse((req.body as Record<string, unknown> | undefined)?.['role']);
       const file = req.file;
       if (!file || file.size === 0) return void res.status(400).json({ error: 'Choose a file' });
       const format = detectFormat(file.buffer);

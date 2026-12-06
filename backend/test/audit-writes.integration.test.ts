@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Call = Parameters<Parameters<typeof withApi>[1]>[0];
 
@@ -233,7 +233,7 @@ test('each change through the API leaves one audit row', { skip: !url }, async (
         await change(
           'review',
           'update',
-          `/api/reviews/${rows[0].id}/due-date`,
+          `/api/reviews/${rows[0]!.id}/due-date`,
           {
             method: 'PUT',
             body: { dueDate: '8053-03-20' },
@@ -320,7 +320,7 @@ test('each change through the API leaves one audit row', { skip: !url }, async (
         await change(
           'schedule_item',
           'update',
-          `/api/schedules/${schedule}/items/${items[0].id}/date`,
+          `/api/schedules/${schedule}/items/${items[0]!.id}/date`,
           {
             method: 'PUT',
             body: { date: '8053-03-20' },

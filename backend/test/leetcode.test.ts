@@ -36,9 +36,9 @@ test('the client reads recent accepted submissions and a difficulty', async () =
     { slug: 'two-sum', title: 'Two Sum', timestamp: 1700000000 },
   ]);
   assert.equal(await client.difficulty('two-sum'), 'Medium');
-  assert.equal(sent[0].url, 'https://leetcode.com/graphql');
-  assert.deepEqual(sent[0].body.variables, { username: 'some_user', limit: 50 });
-  assert.match(sent[0].agent ?? '', /^study-log/);
+  assert.equal(sent[0]!.url, 'https://leetcode.com/graphql');
+  assert.deepEqual(sent[0]!.body.variables, { username: 'some_user', limit: 50 });
+  assert.match(sent[0]!.agent ?? '', /^study-log/);
 });
 
 test('a hidden profile or unknown problem is empty, and bad answers are refused', async () => {
@@ -95,7 +95,7 @@ test('the import needs a valid username and a failed lookup stops it before the 
     async (call) => {
       const missing = await call('/api/coding/leetcode/import', { method: 'POST' });
       assert.equal(missing.status, 503);
-      assert.match(String(missing.data.error), /LEETCODE_USERNAME/);
+      assert.match(String(missing.data['error']), /LEETCODE_USERNAME/);
     },
     { leetCodeClient: fake },
   );
@@ -103,7 +103,7 @@ test('the import needs a valid username and a failed lookup stops it before the 
     never,
     async (call) => {
       const bad = await call('/api/coding/leetcode/import', { method: 'POST' });
-      assert.match(String(bad.data.error), /not valid/);
+      assert.match(String(bad.data['error']), /not valid/);
     },
     { leetCodeClient: fake, leetCodeUsername: 'bad name!' },
   );
@@ -119,7 +119,7 @@ test('the import needs a valid username and a failed lookup stops it before the 
     async (call) => {
       const down = await call('/api/coding/leetcode/import', { method: 'POST' });
       assert.equal(down.status, 503);
-      assert.match(String(down.data.error), /Could not reach LeetCode/);
+      assert.match(String(down.data['error']), /Could not reach LeetCode/);
     },
     { leetCodeClient: fake, leetCodeUsername: 'some_user' },
   );

@@ -7,7 +7,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Exercise = {
   id: number;
@@ -37,7 +37,7 @@ test(
       const newBook = async (title: string) =>
         (
           (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} ${title}` } }))
-            .data.textbook as { id: number }
+            .data['textbook'] as { id: number }
         ).id;
       const addContent = async (bookId: number, title: string, parentId?: number) =>
         (
@@ -46,7 +46,7 @@ test(
               method: 'POST',
               body: { title, parentId },
             })
-          ).data.content as { id: number }
+          ).data['content'] as { id: number }
         ).id;
       const linear = await newBook('선형대수');
       const calculus = await newBook('미적분');
@@ -56,7 +56,7 @@ test(
       const path = (bookId: number, contentId: number) =>
         `/api/textbooks/${bookId}/contents/${contentId}/exercises`;
 
-      assert.deepEqual((await call(path(linear, section))).data.exercises, []);
+      assert.deepEqual((await call(path(linear, section))).data['exercises'], []);
 
       const body = '다음 행렬의 역행렬을 구하시오.\n\n  A = [[1, 2], [3, 4]]';
       const first = await call(path(linear, section), {
@@ -69,7 +69,7 @@ test(
         first,
       );
       assert.equal(first.status, 201);
-      const exercise = first.data.exercise as Exercise;
+      const exercise = first.data['exercise'] as Exercise;
       assert.deepEqual(
         { ...exercise, id: 0 },
         { id: 0, textbookId: linear, contentId: section, number: '3.1', body, important: false },
@@ -88,7 +88,7 @@ test(
         'GET /api/textbooks/:textbookId/contents/:contentId/exercises',
         sectionAnswer,
       );
-      const ofSection = sectionAnswer.data.exercises as Exercise[];
+      const ofSection = sectionAnswer.data['exercises'] as Exercise[];
       assert.deepEqual(
         ofSection.map((item) => [item.number, item.important]),
         [
@@ -96,7 +96,7 @@ test(
           ['3.2', true],
         ],
       );
-      assert.equal(((await call(path(linear, chapter))).data.exercises as Exercise[]).length, 1);
+      assert.equal(((await call(path(linear, chapter))).data['exercises'] as Exercise[]).length, 1);
 
       // A chapter of another textbook is not reachable through this textbook.
       for (const init of [{}, { method: 'POST', body: { body: '문제' } }]) {
@@ -107,7 +107,7 @@ test(
           { status, data },
         );
         assert.equal(status, 404, init.method ?? 'GET');
-        assert.equal(data.error, 'Contents entry not found');
+        assert.equal(data['error'], 'Contents entry not found');
       }
 
       const updated = await call(`/api/exercises/${exercise.id}`, {
@@ -115,7 +115,7 @@ test(
         body: { number: '3.1', body: '수정한 문제', important: true },
       });
       assert.equal(updated.status, 200);
-      const fetched = (await call(`/api/exercises/${exercise.id}`)).data.exercise as Exercise;
+      const fetched = (await call(`/api/exercises/${exercise.id}`)).data['exercise'] as Exercise;
       assert.deepEqual(
         [fetched.body, fetched.important, fetched.contentId],
         ['수정한 문제', true, section],
@@ -194,11 +194,11 @@ test(
     await withApi(pool, async (call) => {
       const book = (
         (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} 선형대수` } }))
-          .data.textbook as { id: number }
+          .data['textbook'] as { id: number }
       ).id;
       const chapter = (
         (await call(`/api/textbooks/${book}/contents`, { method: 'POST', body: { title: '행렬' } }))
-          .data.content as { id: number }
+          .data['content'] as { id: number }
       ).id;
       const addExercise = async (body: string) =>
         (
@@ -207,7 +207,7 @@ test(
               method: 'POST',
               body: { body },
             })
-          ).data.exercise as Exercise
+          ).data['exercise'] as Exercise
         ).id;
       const first = await addExercise('역행렬을 구하시오');
       const second = await addExercise('행렬식을 구하시오');
@@ -234,14 +234,14 @@ test(
       assert.deepEqual((await call(answer(first))).data, { answer: null });
       const again = await call(answer(first), { method: 'DELETE' });
       assert.equal(again.status, 404);
-      assert.equal(again.data.error, 'Answer not found');
+      assert.equal(again.data['error'], 'Answer not found');
 
       // A missing exercise has no answer to read or save.
       const missing = 999999999;
       assert.equal((await call(answer(missing))).status, 404);
       const orphan = await call(answer(missing), { method: 'PUT', body: { body: '답' } });
       assert.equal(orphan.status, 404);
-      assert.equal(orphan.data.error, 'Exercise not found');
+      assert.equal(orphan.data['error'], 'Exercise not found');
 
       // The database refuses a blank answer and a second answer for the same exercise.
       await call(answer(second), { method: 'PUT', body: { body: '정답' } });
@@ -284,7 +284,7 @@ test(
       const newBook = async (title: string) =>
         (
           (await call('/api/textbooks', { method: 'POST', body: { title: `${prefix} ${title}` } }))
-            .data.textbook as { id: number }
+            .data['textbook'] as { id: number }
         ).id;
       const book = await newBook('선형대수');
       const other = await newBook('미적분');
@@ -295,7 +295,7 @@ test(
               method: 'POST',
               body: { title, parentId },
             })
-          ).data.content as { id: number }
+          ).data['content'] as { id: number }
         ).id;
       const vectors = await addContent(book, '벡터');
       const matrices = await addContent(book, '행렬');
@@ -308,7 +308,7 @@ test(
               method: 'POST',
               body: { number, body: `${number}번 문제`, important },
             })
-          ).data.exercise as Exercise
+          ).data['exercise'] as Exercise
         ).id;
       // Added out of contents order on purpose.
       const m1 = await add(book, matrices, 'm1');
@@ -321,18 +321,18 @@ test(
         call(`/api/exercises/${id}/important`, { method: 'PATCH', body: { important } });
       const marked = await mark(m1, true);
       assert.equal(marked.status, 200);
-      assert.equal((marked.data.exercise as Exercise).important, true);
+      assert.equal((marked.data['exercise'] as Exercise).important, true);
       assert.equal((await mark(v1, true)).status, 200);
       // Marking leaves the rest as it was.
       assert.equal(
-        ((await call(`/api/exercises/${m1}`)).data.exercise as Exercise).body,
+        ((await call(`/api/exercises/${m1}`)).data['exercise'] as Exercise).body,
         'm1번 문제',
       );
 
       const numbers = async (query: string) => {
         const answer = await call(`/api/textbooks/${book}/exercises${query}`);
         expectResponse(operations, 'GET /api/textbooks/:textbookId/exercises', answer);
-        return (answer.data.exercises as Exercise[]).map((e) => e.number);
+        return (answer.data['exercises'] as Exercise[]).map((e) => e.number);
       };
       // Chapter 벡터, its section 내적, then chapter 행렬; nothing from the other textbook.
       assert.deepEqual(await numbers('?important=true'), ['v1', 'd1', 'm1']);
@@ -354,11 +354,11 @@ test(
 
       const otherChapter = await call(`/api/textbooks/${book}/exercises?contentId=${limits}`);
       assert.equal(otherChapter.status, 404);
-      assert.equal(otherChapter.data.error, 'Contents entry not found');
+      assert.equal(otherChapter.data['error'], 'Contents entry not found');
       const missing = await call('/api/textbooks/999999999/exercises');
       expectResponse(operations, 'GET /api/textbooks/:textbookId/exercises', missing);
       assert.equal(missing.status, 404);
-      assert.equal(missing.data.error, 'Textbook not found');
+      assert.equal(missing.data['error'], 'Textbook not found');
       assert.equal((await mark(999999999, true)).status, 404);
     });
   },

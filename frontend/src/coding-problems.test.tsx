@@ -63,7 +63,7 @@ function server(initial: { problem: Problem; attempts: Attempt[] }[] = []) {
           },
         },
       };
-    if (base.startsWith('/api/coding/solvedac/problems/'))
+    if (base!.startsWith('/api/coding/solvedac/problems/'))
       return { status: 503, body: { error: 'Could not reach solved.ac. Try again in a moment' } };
     if (base === '/api/coding/leetcode/import' && method === 'POST')
       return { body: { added: 4, skipped: 0, total: 4 } };
@@ -93,9 +93,9 @@ function server(initial: { problem: Problem; attempts: Attempt[] }[] = []) {
     if (base === '/api/coding/problems' && method === 'POST' && input) {
       const problem = {
         id: nextId++,
-        site: String(input.site),
-        problemKey: String(input.problemKey),
-        title: String(input.title),
+        site: String(input['site']),
+        problemKey: String(input['problemKey']),
+        title: String(input['title']),
         url: null,
       };
       if (
@@ -107,18 +107,18 @@ function server(initial: { problem: Problem; attempts: Attempt[] }[] = []) {
           status: 409,
           body: { error: 'This problem is already recorded. Add an attempt to it instead' },
         };
-      const attempts = input.attempt
+      const attempts = input['attempt']
         ? [
             {
               id: nextId++,
-              ...(input.attempt as Omit<Attempt, 'id'>),
+              ...(input['attempt'] as Omit<Attempt, 'id'>),
             },
           ]
         : [];
       rows.push({ problem, attempts });
       return { status: 201, body: { problem, attempts } };
     }
-    const one = base.match(/^\/api\/coding\/problems\/(\d+)(\/attempts)?$/);
+    const one = base!.match(/^\/api\/coding\/problems\/(\d+)(\/attempts)?$/);
     if (one) {
       const row = rows.find((r) => r.problem.id === Number(one[1]));
       if (!row) return { status: 404, body: { error: 'Problem not found' } };
@@ -136,7 +136,7 @@ function server(initial: { problem: Problem; attempts: Attempt[] }[] = []) {
       }
       return { body: { problem: { memo: '', ...row.problem }, attempts: row.attempts } };
     }
-    const attemptRoute = base.match(/^\/api\/coding\/attempts\/(\d+)$/);
+    const attemptRoute = base!.match(/^\/api\/coding\/attempts\/(\d+)$/);
     if (attemptRoute) {
       const row = rows.find((r) => r.attempts.some((a) => a.id === Number(attemptRoute[1])));
       if (!row) return { status: 404, body: { error: 'Attempt not found' } };
@@ -228,7 +228,7 @@ describe('coding problem log', () => {
 
     // Edit the first one.
     fireEvent.click(within(detail).getByRole('button', { name: '2026-11-20 attempt edit' }));
-    fireEvent.change(within(detail).getAllByLabelText('Notes')[0], { target: { value: 'fixed' } });
+    fireEvent.change(within(detail).getAllByLabelText('Notes')[0]!, { target: { value: 'fixed' } });
     fireEvent.click(within(detail).getByRole('button', { name: 'Save attempt' }));
     expect(await within(detail).findByText('fixed')).toBeTruthy();
 

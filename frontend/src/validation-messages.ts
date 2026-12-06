@@ -38,14 +38,14 @@ export function installEnglishValidation(root: Document = document) {
       field.setCustomValidity(englishMessage(field));
       // setCustomValidity makes the field invalid with that text; showing it needs the next
       // report, so ask for it once and let the clearing below run on the next change.
-      field.dataset.englishValidity = 'true';
+      field.dataset['englishValidity'] = 'true';
     },
     true,
   );
   const clear = (event: Event) => {
     const field = event.target as Field;
-    if (field.dataset?.englishValidity !== 'true') return;
-    delete field.dataset.englishValidity;
+    if (field.dataset?.['englishValidity'] !== 'true') return;
+    delete field.dataset['englishValidity'];
     field.setCustomValidity('');
   };
   root.addEventListener('input', clear, true);
@@ -56,7 +56,7 @@ export function installEnglishValidation(root: Document = document) {
   const reset = (event: Event) => {
     if (event instanceof KeyboardEvent && event.key !== 'Enter') return;
     root.querySelectorAll<Field>('[data-english-validity]').forEach((field) => {
-      delete field.dataset.englishValidity;
+      delete field.dataset['englishValidity'];
       field.setCustomValidity('');
     });
   };

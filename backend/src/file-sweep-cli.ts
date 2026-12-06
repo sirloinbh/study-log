@@ -6,7 +6,7 @@ import { sweepOrphanedFiles } from './file-sweep.js';
 import { connectPool } from './pool.js';
 
 const apply = process.argv.includes('--apply');
-const pool = connectPool(process.env.DATABASE_URL);
+const pool = connectPool(process.env['DATABASE_URL']);
 try {
   const result = await sweepOrphanedFiles(pool, s3Storage(), { apply });
   console.log(

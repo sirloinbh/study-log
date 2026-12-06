@@ -79,5 +79,5 @@ test('a failed cleanup is logged as orphaned_files, never silent (#335)', async 
   } finally {
     console.error = original;
   }
-  assert.equal(JSON.parse(lines[0]).event, 'orphaned_files');
+  assert.equal(JSON.parse(lines[0]!).event, 'orphaned_files');
 });

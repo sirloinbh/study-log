@@ -50,13 +50,13 @@ test('an exercise and its answer go to Claude Sonnet 5.5 as tagged material (#31
     model: 'claude-sonnet-5-5',
   });
   const [params] = sent;
-  assert.equal(params.model, 'claude-sonnet-5-5');
-  assert.deepEqual(params.betas, ['server-side-fallback-2026-07-01']);
-  assert.equal(params.fallbacks, 'default');
-  const config = params.output_config as { effort: string; format: { type: string } };
+  assert.equal(params!['model'], 'claude-sonnet-5-5');
+  assert.deepEqual(params!['betas'], ['server-side-fallback-2026-07-01']);
+  assert.equal(params!['fallbacks'], 'default');
+  const config = params!['output_config'] as { effort: string; format: { type: string } };
   assert.deepEqual([config.effort, config.format.type], ['low', 'json_schema']);
-  assert.match(String(params.system), /Keep mathematical notation/);
-  assert.deepEqual(params.messages, [
+  assert.match(String(params!['system']), /Keep mathematical notation/);
+  assert.deepEqual(params!['messages'], [
     {
       role: 'user',
       content:
@@ -72,7 +72,7 @@ test('without an answer only the problem is sent and the answer stays null', asy
   const translated = await claudeTranslator(client)({ body: 'Prove it.', answer: null });
   assert.equal(translated.answer, null);
   const [params] = sent;
-  assert.doesNotMatch(JSON.stringify(params.messages), /<answer>/);
+  assert.doesNotMatch(JSON.stringify(params!['messages']), /<answer>/);
 });
 
 test('refusals, cut-off and unreadable replies and API failures become Korean errors', async () => {
@@ -158,7 +158,7 @@ test('translation ids are checked and a missing exercise is a 404 before transla
         body: method === 'POST' ? {} : undefined,
       });
       assert.equal(status, 400, method);
-      assert.match(String(data.error), /Invalid exercise ID/);
+      assert.match(String(data['error']), /Invalid exercise ID/);
     }
   });
   let translated = 0;
@@ -172,7 +172,7 @@ test('translation ids are checked and a missing exercise is a 404 before transla
           body: method === 'POST' ? {} : undefined,
         });
         assert.equal(status, 404, method);
-        assert.equal(data.error, 'Exercise not found');
+        assert.equal(data['error'], 'Exercise not found');
       }
     },
     {
@@ -189,7 +189,7 @@ test('a failed translation answers its status and saves nothing', async () => {
   const sql: string[] = [];
   const pool = {
     query: async (text: string) => {
-      sql.push(text.trim().split(/\s+/)[0]);
+      sql.push(text.trim().split(/\s+/)[0]!);
       return { rows: [{ body: 'Prove it.', answer: null }], rowCount: 1 };
     },
   } as unknown as Pool;
@@ -201,7 +201,7 @@ test('a failed translation answers its status and saves nothing', async () => {
         body: {},
       });
       assert.equal(status, 429);
-      assert.equal(data.error, 'Too many translation requests. Try again in a moment');
+      assert.equal(data['error'], 'Too many translation requests. Try again in a moment');
     },
     {
       translator: async () => {
@@ -235,7 +235,7 @@ test('translating takes only JSON, and one request per exercise at a time', asyn
       ]) {
         const { status, data } = await call('/api/exercises/7/translation', init);
         assert.equal(status, 415, JSON.stringify(init));
-        assert.equal(data.error, 'Send the translation request as JSON');
+        assert.equal(data['error'], 'Send the translation request as JSON');
       }
       assert.equal(calls, 0);
       // A second request while the first is translating is refused, not paid for again.
@@ -243,7 +243,7 @@ test('translating takes only JSON, and one request per exercise at a time', asyn
       while (calls === 0) await new Promise((r) => setImmediate(r));
       const second = await call('/api/exercises/7/translation', { method: 'POST', body: {} });
       assert.equal(second.status, 409);
-      assert.equal(second.data.error, 'This problem is already being translated');
+      assert.equal(second.data['error'], 'This problem is already being translated');
       release();
       assert.equal((await first).status, 200);
       // Once done, the exercise can be translated again.
@@ -284,7 +284,7 @@ test('a missing key is reported as not set, with the real SDK client', async (t)
     JSON.stringify({ authentication: { type: 'user_oauth' } }),
   );
   for (const name of names) delete process.env[name];
-  process.env.ANTHROPIC_CONFIG_DIR = empty;
+  process.env['ANTHROPIC_CONFIG_DIR'] = empty;
   t.after(async () => {
     for (const name of names) {
       if (saved[name] === undefined) delete process.env[name];
@@ -339,9 +339,9 @@ test('a successful call logs its model and token use, never the text (#245)', as
   );
   assert.equal(errors.length, 0);
   assert.equal(logs.length, 1);
-  const line = JSON.parse(logs[0]) as Record<string, unknown>;
-  assert.match(String(line.time), /^\d{4}-\d\d-\d\dT/);
-  assert.equal(typeof line.ms, 'number');
+  const line = JSON.parse(logs[0]!) as Record<string, unknown>;
+  assert.match(String(line['time']), /^\d{4}-\d\d-\d\dT/);
+  assert.equal(typeof line['ms'], 'number');
   assert.deepEqual(
     { ...line, time: undefined, ms: undefined },
     {
@@ -359,7 +359,7 @@ test('a successful call logs its model and token use, never the text (#245)', as
       ms: undefined,
     },
   );
-  assert.ok(!logs[0].includes('SECRET'));
+  assert.ok(!logs[0]!.includes('SECRET'));
 });
 
 test('a failed call logs its error type and status, not its message (#245)', async () => {
@@ -371,13 +371,13 @@ test('a failed call logs its error type and status, not its message (#245)', asy
   );
   assert.equal(logs.length, 0);
   assert.equal(errors.length, 1);
-  const line = JSON.parse(errors[0]) as Record<string, unknown>;
-  assert.equal(line.level, 'error');
-  assert.equal(line.event, 'claude_call_failed');
-  assert.equal(line.feature, 'translation');
-  assert.equal(line.model, 'claude-sonnet-5-5');
-  assert.equal(line.error_type, 'RateLimitError');
-  assert.equal(line.status, 429);
-  assert.equal(typeof line.ms, 'number');
-  assert.ok(!errors[0].includes('SECRET'));
+  const line = JSON.parse(errors[0]!) as Record<string, unknown>;
+  assert.equal(line['level'], 'error');
+  assert.equal(line['event'], 'claude_call_failed');
+  assert.equal(line['feature'], 'translation');
+  assert.equal(line['model'], 'claude-sonnet-5-5');
+  assert.equal(line['error_type'], 'RateLimitError');
+  assert.equal(line['status'], 429);
+  assert.equal(typeof line['ms'], 'number');
+  assert.ok(!errors[0]!.includes('SECRET'));
 });

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { holdExactTotalsLock, withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test('the count follows what is due', { skip: !url }, async (t) => {
@@ -32,7 +32,7 @@ test('the count follows what is due', { skip: !url }, async (t) => {
       const count = async () => {
         const { status, data } = await call('/api/reviews/today/count');
         assert.equal(status, 200);
-        return data.count;
+        return data['count'];
       };
       const create = async (studyDate: string, status = 'done') => {
         const created = await call('/api/study-logs', {
@@ -40,7 +40,7 @@ test('the count follows what is due', { skip: !url }, async (t) => {
           body: { studyDate, startTime: '09:00', endTime: '10:00', status },
         });
         assert.equal(created.status, 201);
-        return (created.data.studyLog as { id: number }).id;
+        return (created.data['studyLog'] as { id: number }).id;
       };
 
       assert.equal(await count(), 0);
@@ -55,7 +55,7 @@ test('the count follows what is due', { skip: !url }, async (t) => {
         'SELECT id FROM reviews WHERE study_log_id = $1',
         [due],
       );
-      const completed = await call(`/api/reviews/${rows[0].id}/complete`, { method: 'POST' });
+      const completed = await call(`/api/reviews/${rows[0]!.id}/complete`, { method: 'POST' });
       assert.equal(completed.status, 200);
       assert.equal(await count(), 1, 'the next round is created but not due yet');
 

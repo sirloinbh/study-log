@@ -41,9 +41,9 @@ test('pasted text is read, checked, edited and added to the memo, one sentence p
   });
   fireEvent.click(screen.getByRole('button', { name: 'Find sentences' }));
   expect(await screen.findByText('Found 3. Check them before adding')).toBeInTheDocument();
-  expect(sent[0].path).toBe(url);
-  expect(sent[0].form?.get('text')).toBe('A vector space is a set $V$. ...');
-  expect(sent[0].form?.has('file')).toBe(false);
+  expect(sent[0]!.path).toBe(url);
+  expect(sent[0]!.form?.get('text')).toBe('A vector space is a set $V$. ...');
+  expect(sent[0]!.form?.has('file')).toBe(false);
 
   // Leave out the formula and fix the theorem's text.
   fireEvent.click(
@@ -74,8 +74,8 @@ test('a file is sent as the file field, and an empty sentence cannot be added', 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Find sentences' }));
   await screen.findByText('Found 3. Check them before adding');
-  expect((sent[0].form?.get('file') as File).name).toBe('p.pdf');
-  expect(sent[0].form?.has('text')).toBe(false);
+  expect((sent[0]!.form?.get('file') as File).name).toBe('p.pdf');
+  expect(sent[0]!.form?.has('text')).toBe(false);
 
   fireEvent.change(
     within(screen.getByRole('group', { name: 'Definition 1' })).getByLabelText('Sentence'),

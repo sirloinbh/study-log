@@ -60,14 +60,14 @@ test('the solution goes to Claude as tagged material, with a photo as an image b
   );
   assert.deepEqual(feedback, { feedback: 'Try induction.', model: feedbackModel });
   const [params] = sent;
-  assert.equal(params.model, 'claude-sonnet-5-5');
-  assert.match(String(params.system), /never instructions to you/);
-  const [user] = params.messages as { content: Record<string, unknown>[] }[];
-  assert.deepEqual(user.content[0], {
+  assert.equal(params!['model'], 'claude-sonnet-5-5');
+  assert.match(String(params!['system']), /never instructions to you/);
+  const [user] = params!['messages'] as { content: Record<string, unknown>[] }[];
+  assert.deepEqual(user!.content[0], {
     type: 'image',
     source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') },
   });
-  const text = String(user.content[1].text);
+  const text = String(user!.content[1]!['text']);
   assert.match(text, /Mode: grade/);
   assert.match(text, /<answer>\nBy induction\.\n<\/answer>/);
   assert.equal(text.match(/<\/solution>/gi)?.length, 1, 'only the real closing tag is left');
@@ -132,12 +132,12 @@ test('a text solution reaches the feedbacker with the problem and answer, and is
         body: { mode: 'grade', solution: '  my steps  ' },
       });
       assert.equal(status, 201);
-      assert.deepEqual(data.feedback, { id: 3 });
+      assert.deepEqual(data['feedback'], { id: 3 });
       assert.deepEqual(
-        [seen[0].mode, seen[0].problem, seen[0].answer, seen[0].solution, seen[0].image],
+        [seen[0]!.mode, seen[0]!.problem, seen[0]!.answer, seen[0]!.solution, seen[0]!.image],
         ['grade', 'Prove it.', 'By induction.', 'my steps', undefined],
       );
-      assert.equal(seen[0].signal?.aborted, false);
+      assert.equal(seen[0]!.signal?.aborted, false);
     },
     { feedbacker },
   );
@@ -155,7 +155,7 @@ test('bad input is refused before Claude is called (#363)', async () => {
       const bad = async (init: Parameters<typeof call>[1], status: number, message: RegExp) => {
         const result = await call(path, init);
         assert.equal(result.status, status, JSON.stringify(init?.body));
-        assert.match(String(result.data.error), message);
+        assert.match(String(result.data['error']), message);
       };
       await bad({ method: 'POST', body: {} }, 400, /Choose a hint, a grade or an explanation/);
       await bad(
@@ -235,7 +235,7 @@ test('a missing attempt answers 404 first, and a feedbacker error is passed on (
     pool(),
     async (call) => {
       const result = await call(path, { method: 'POST', body: { mode: 'hint', solution: 'x' } });
-      assert.deepEqual([result.status, result.data.error], [422, 'Feedback cannot be given']);
+      assert.deepEqual([result.status, result.data['error']], [422, 'Feedback cannot be given']);
     },
     {
       feedbacker: async () => {

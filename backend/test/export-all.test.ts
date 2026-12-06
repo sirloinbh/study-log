@@ -20,16 +20,16 @@ async function tablesFromMigrations() {
   for (const name of names) {
     const sql = (await readFile(`${migrationsDir}${name}`, 'utf8')).replace(/--.*$/gm, '');
     for (const m of sql.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?/gi)) {
-      tables.add(m[1]);
+      tables.add(m[1]!);
     }
     for (const m of sql.matchAll(/\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?"?(\w+)"?/gi)) {
-      tables.delete(m[1]);
+      tables.delete(m[1]!);
     }
     for (const m of sql.matchAll(
       /\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?"?(\w+)"?\s+RENAME\s+TO\s+"?(\w+)"?/gi,
     )) {
-      tables.delete(m[1]);
-      tables.add(m[2]);
+      tables.delete(m[1]!);
+      tables.add(m[2]!);
     }
   }
   return tables;
@@ -120,7 +120,7 @@ test('the stream is valid JSON in batches, one snapshot, and cuts the connection
   const file = JSON.parse(ok.sent.join(''));
   assert.ok(exportFileSchema.safeParse(file).success);
   assert.deepEqual(file.tables.textbooks, [{ id: 1 }, { id: 2 }]);
-  assert.match(ok.queries[0], /REPEATABLE READ READ ONLY/);
+  assert.match(ok.queries[0]!, /REPEATABLE READ READ ONLY/);
   assert.equal(ok.queries.at(-1), 'ROLLBACK');
   assert.ok(ok.state().released);
 

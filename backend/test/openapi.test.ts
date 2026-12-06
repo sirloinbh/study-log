@@ -83,9 +83,9 @@ test('guarded routes document the sign-in, 401 and 429; the public route does no
     string,
     Record<string, { security?: unknown[]; responses: Record<string, unknown> }>
   >;
-  assert.deepEqual(paths['/api/health']!.get!.security, []);
-  assert.ok(!('401' in paths['/api/health']!.get!.responses));
-  assert.ok('429' in paths['/api/me']!.get!.responses);
+  assert.deepEqual(paths['/api/health']!['get']!.security, []);
+  assert.ok(!('401' in paths['/api/health']!['get']!.responses));
+  assert.ok('429' in paths['/api/me']!['get']!.responses);
 });
 
 test('a type JSON Schema cannot express fails instead of being skipped', () => {

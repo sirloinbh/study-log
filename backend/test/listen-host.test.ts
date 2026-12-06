@@ -23,7 +23,7 @@ test('sharedAuth without a sign-in returns no middleware and logs one warning in
     undefined,
   );
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /WITHOUT sign-in/);
+  assert.match(warnings[0]!, /WITHOUT sign-in/);
 });
 
 test('sharedAuth refuses to start outside local mode without a sign-in', () => {

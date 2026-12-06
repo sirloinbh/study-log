@@ -82,9 +82,9 @@ test('the memo is shown as Markdown, and a blank memo not at all', async () => {
   const bold = await screen.findByText('정의');
   expect(bold.tagName).toBe('STRONG');
   const [withMemo, blank] = screen.getAllByRole('listitem');
-  expect(within(withMemo).getByText('정의')).toBeInTheDocument();
+  expect(within(withMemo!).getByText('정의')).toBeInTheDocument();
   // Only the status line is left in the item with the blank memo.
-  expect(within(blank).getAllByRole('paragraph')).toHaveLength(1);
+  expect(within(blank!).getAllByRole('paragraph')).toHaveLength(1);
 });
 
 test('an empty list says there is nothing to review', async () => {
@@ -280,7 +280,7 @@ test('a slow answer for the range left behind is not shown', async () => {
   await screen.findByText('No reviews left');
   answerToday();
   // The late reply has reached the page once the first (today) fetch has settled and the page has rendered.
-  await vi.mocked(fetch).mock.results[0].value;
+  await vi.mocked(fetch).mock.results[0]!.value;
   await act(async () => {});
   expect(screen.getByText('No reviews left')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Complete review/ })).toBeNull();
@@ -313,7 +313,7 @@ test('snoozing reports the new date, reloads the range and tells the badge', asy
     await screen.findByText('Postponed by a day. The new due date is 2026-11-01'),
   ).toBeInTheDocument();
   expect(await screen.findByText('Nothing to review today')).toBeInTheDocument();
-  expect(api.sent[0].path).toBe('/api/reviews/1/snooze');
+  expect(api.sent[0]!.path).toBe('/api/reviews/1/snooze');
   await waitFor(() => expect(refreshes()).toBe(1));
   // Its button left with the review, so focus goes to the heading.
   await waitFor(() => expect(document.activeElement?.id).toBe('reviews-today'));
@@ -492,7 +492,7 @@ test('a slow older answer does not bring back a review just completed', async ()
   await screen.findByText('Nothing to review today');
   answerOld();
   // The old list's reply has reached the page once the fetch that carried it has settled.
-  await vi.mocked(fetch).mock.results[2].value;
+  await vi.mocked(fetch).mock.results[2]!.value;
   await act(async () => {});
   expect(screen.getByText('Nothing to review today')).toBeInTheDocument();
 });
@@ -502,13 +502,13 @@ test('returning to the tab loads the range on screen again', async () => {
   const api = rangeServer(lists);
   render(<Reviews undoMs={0} />);
   await screen.findByText('Nothing to review today');
-  lists.today = [review()];
+  lists['today'] = [review()];
   fireEvent.focus(window);
   await screen.findByRole('heading', { name: 'Reviews for today (1)' });
 
   fireEvent.click(screen.getByRole('button', { name: 'This week' }));
   await screen.findByText('Nothing to review this week');
-  lists.week = [review(), review({ id: 2 })];
+  lists['week'] = [review(), review({ id: 2 })];
   fireEvent.focus(window);
   await screen.findByRole('heading', { name: 'Reviews this week (2)' });
   expect(api.requests.at(-1)?.path).toBe('/api/reviews/week');
@@ -535,7 +535,7 @@ test('a review leaving the list closes its date form for good and says so', asyn
   fireEvent.change(screen.getByLabelText('New due date'), { target: { value: '2026-11-05' } });
   await waitFor(() => expect(document.activeElement?.id).toBe('review-due-date'));
 
-  lists.today = [];
+  lists['today'] = [];
   fireEvent.focus(window);
   expect(
     await screen.findByText(
@@ -545,7 +545,7 @@ test('a review leaving the list closes its date form for good and says so', asyn
   await waitFor(() => expect(document.activeElement?.id).toBe('reviews-today'));
 
   // It comes back later, with its buttons and not the old form.
-  lists.today = [review()];
+  lists['today'] = [review()];
   fireEvent.focus(window);
   await screen.findByRole('button', { name: /Change date/ });
   expect(screen.queryByLabelText('New due date')).toBeNull();
@@ -559,7 +559,7 @@ test('a review leaving the list replaces an error about its date', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Save due date/ }));
   await findAlert();
   await waitFor(() => expect(screen.getByRole('button', { name: 'All' })).toBeEnabled());
-  lists.today = [];
+  lists['today'] = [];
   fireEvent.focus(window);
   await screen.findByText(/the input was closed/);
   expect(queryAlert()).toBeNull();
@@ -576,12 +576,12 @@ test('focus moves to the heading only when the focused review left the list', as
   });
   kept.focus();
 
-  lists.today = [review({ id: 1, studyDate: '2026-10-29' })];
+  lists['today'] = [review({ id: 1, studyDate: '2026-10-29' })];
   fireEvent.focus(window);
   await screen.findByRole('heading', { name: 'Reviews for today (1)' });
   expect(document.activeElement).toBe(kept);
 
-  lists.today = [];
+  lists['today'] = [];
   fireEvent.focus(window);
   await screen.findByText('Nothing to review today');
   await waitFor(() => expect(document.activeElement?.id).toBe('reviews-today'));
@@ -593,7 +593,7 @@ test('focus is left alone when it is not on a review', async () => {
   render(<Reviews undoMs={0} />);
   const range = await screen.findByRole('button', { name: 'Today' });
   range.focus();
-  lists.today = [];
+  lists['today'] = [];
   fireEvent.focus(window);
   await screen.findByText('Nothing to review today');
   await act(async () => {});
@@ -613,7 +613,7 @@ test('a form closing does not take focus from another control', async () => {
   const other = screen.getByRole('button', { name: 'Complete review: 2026-10-30 study round 1' });
   other.focus();
 
-  lists.today = [second];
+  lists['today'] = [second];
   fireEvent.focus(window);
   await screen.findByText(/the input was closed/);
   await act(async () => {});
@@ -651,7 +651,7 @@ test('a form closing keeps the failure of another review on screen', async () =>
   const second = review({ id: 2, studyDate: '2026-10-30' });
   const lists: Record<string, Review[]> = { today: [first, second] };
   rangeServer(lists, () => {
-    lists.today = [second];
+    lists['today'] = [second];
     return { status: 500, body: { error: 'A server error occurred' } };
   });
   render(<Reviews undoMs={0} />);
@@ -843,11 +843,11 @@ test('completing shows the row as finished with an Undo, and Undo sends nothing 
     done(null),
   );
   render(<Reviews undoMs={60_000} />);
-  fireEvent.click((await screen.findAllByRole('button', { name: /Complete review/ }))[0]);
+  fireEvent.click((await screen.findAllByRole('button', { name: /Complete review/ }))[0]!);
   const toast = await findToast();
   const [first] = screen.getAllByRole('listitem');
-  expect(within(first).getByText('Completed')).toBeInTheDocument();
-  expect(first.querySelector('.completed-strikethrough')).not.toBeNull();
+  expect(within(first!).getByText('Completed')).toBeInTheDocument();
+  expect(first!.querySelector('.completed-strikethrough')).not.toBeNull();
   // Focus moved to the next row's button, and nothing has been sent.
   await waitFor(() =>
     expect(document.activeElement).toBe(
@@ -869,7 +869,7 @@ test('a held completion is sent when another row is completed (#589)', async () 
     done({ round: 2, dueDate: '2026-11-02' }),
   );
   render(<Reviews undoMs={60_000} />);
-  fireEvent.click((await screen.findAllByRole('button', { name: /Complete review/ }))[0]);
+  fireEvent.click((await screen.findAllByRole('button', { name: /Complete review/ }))[0]!);
   await findToast();
   fireEvent.click(screen.getByRole('button', { name: /Complete review/ }));
   await waitFor(() =>

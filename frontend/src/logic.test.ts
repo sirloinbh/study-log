@@ -41,7 +41,7 @@ describe('toc', () => {
       [1, '1.2', '외적'],
       [0, '2', '행렬'],
     ]);
-    expect(entries[0].line).toBe(2);
+    expect(entries[0]!.line).toBe(2);
   });
 
   test('a line without a number follows its indentation', () => {
@@ -70,8 +70,8 @@ describe('toc', () => {
       `At most ${tocLimits.entries} contents entries can be added at once`,
     );
     const [first, second] = tocTree(parseToc('1 벡터\n1.1 내적\n2 행렬'));
-    expect(first.children.map((node) => node.title)).toEqual(['내적']);
-    expect(second.children).toEqual([]);
+    expect(first!.children.map((node) => node.title)).toEqual(['내적']);
+    expect(second!.children).toEqual([]);
   });
 });
 
@@ -119,7 +119,7 @@ describe('study-stats', () => {
     }));
     const weeks = heatWeeks(daily);
     expect(weeks.map((week) => week.length)).toEqual([7, 7]);
-    expect(weeks[1].slice(2)).toEqual([null, null, null, null, null]);
+    expect(weeks[1]!.slice(2)).toEqual([null, null, null, null, null]);
     expect(monthLabel([{ date: '2026-10-01' }, null])).toBe('Oct');
     expect(monthLabel([{ date: '2026-10-02' }, null])).toBe('');
   });

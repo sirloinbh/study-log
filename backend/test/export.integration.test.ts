@@ -8,7 +8,7 @@ import { operations } from '../src/openapi.js';
 import { withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -37,20 +37,20 @@ test(
       'INSERT INTO textbooks (title) VALUES ($1) RETURNING id',
       [title],
     );
-    const textbookId = book.rows[0].id;
+    const textbookId = book.rows[0]!.id;
     const chapter = await pool.query<{ id: number }>(
       `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
        VALUES ($1, NULL, 0, '1', 'Vectors') RETURNING id`,
       [textbookId],
     );
-    const contentId = chapter.rows[0].id;
+    const contentId = chapter.rows[0]!.id;
     const exercise = await pool.query<{ id: number }>(
       `INSERT INTO exercises (textbook_id, content_id, number, body, important)
        VALUES ($1, $2, '3', 'Find u, v.', true) RETURNING id`,
       [textbookId, contentId],
     );
     await pool.query('INSERT INTO exercise_answers (exercise_id, body) VALUES ($1, $2)', [
-      exercise.rows[0].id,
+      exercise.rows[0]!.id,
       'u = 1',
     ]);
     await pool.query(
@@ -71,7 +71,7 @@ test(
       `INSERT INTO study_log_contents (study_log_id, textbook_id, content_id)
        SELECT l.id, $1, c FROM study_logs l, unnest($2::bigint[]) AS c
        WHERE l.study_date = '7002-03-01'`,
-      [textbookId, [contentId, second.rows[0].id]],
+      [textbookId, [contentId, second.rows[0]!.id]],
     );
 
     await withApi(pool, async (call) => {
@@ -133,7 +133,7 @@ test(
       expectResponse(operations, 'GET /api/export/all.json', { status: res.status, data: file });
       const parsed = exportFileSchema.parse(file);
       assert.deepEqual(Object.keys(file.tables), [...exportedTables]);
-      assert.ok(parsed.tables.textbooks.some((row) => row.title === title));
+      assert.ok(parsed.tables.textbooks.some((row) => row['title'] === title));
       assert.ok(!('calendar_connection' in file.tables), 'the encrypted token is never exported');
     });
   },
