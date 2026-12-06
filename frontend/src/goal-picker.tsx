@@ -1,11 +1,10 @@
-import { Check, X } from 'lucide-react';
-
+import { CloseIcon, ConfirmIcon } from './lib/icons';
 import { cn } from './lib/utils';
 
 // The icon for a Goal achieved answer (#550): a check for achieved, a cross for not achieved. The
 // words stay beside it, so color is never the only signal and the icon itself is hidden.
 export function GoalIcon({ achieved, className }: { achieved: boolean; className?: string }) {
-  const Icon = achieved ? Check : X;
+  const Icon = achieved ? ConfirmIcon : CloseIcon;
   return <Icon aria-hidden="true" className={cn('size-4 shrink-0', className)} />;
 }
 

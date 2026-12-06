@@ -1,7 +1,8 @@
-import { CalendarCheck, Ellipsis } from 'lucide-react';
+import { CalendarCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { MoreIcon } from './lib/icons';
 import { CalendarIcon, DashboardIcon, DayLogIcon } from './lib/icons';
 import { pages, routes } from './routes';
 import { BottomSheet } from './ui-local/bottom-sheet';
@@ -38,7 +39,7 @@ export function MobileNav({ day }: { day?: string }) {
     {
       key: 'more',
       label: 'More',
-      icon: Ellipsis,
+      icon: MoreIcon,
       onClick: () => setMoreOpen(true),
       active: moreActive || moreOpen,
     },
