@@ -74,6 +74,7 @@ function AppBody() {
       <SignInGate>
         <AppShell
           appName="Study Log"
+          navigation="bottom-tabs"
           nav={nav}
           searchContent={searchContent}
           actions={

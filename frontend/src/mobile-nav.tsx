@@ -6,7 +6,6 @@ import { CalendarIcon, DashboardIcon, DayLogIcon } from './lib/icons';
 import { pages, routes } from './routes';
 import { BottomSheet } from './ui-local/bottom-sheet';
 import { BottomTabBar, type TabItem } from './ui-local/bottom-tab-bar';
-import { SafeAreaSpacer } from './ui-local/safe-area';
 import { useDueReviewCount } from './use-due-review-count';
 
 // The pages with a tab; every other page in the route table opens from the More sheet.
@@ -46,7 +45,6 @@ export function MobileNav({ day }: { day?: string }) {
   ];
   return (
     <div className="md:hidden">
-      <SafeAreaSpacer />
       <BottomTabBar items={tabs} />
       <BottomSheet
         open={moreOpen}
