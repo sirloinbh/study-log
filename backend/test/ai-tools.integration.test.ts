@@ -59,6 +59,8 @@ test(
         [
           ['today_summary', true],
           ['list_study_logs', true],
+          ['find_coding_problems', true],
+          ['find_exercise_attempts', true],
           ['append_study_log_memo', false],
           ['append_exercise_attempt_note', false],
           ['append_coding_problem_memo', false],

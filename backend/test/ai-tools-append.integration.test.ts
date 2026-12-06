@@ -149,6 +149,51 @@ test(
         404,
       );
 
+      // #687: the read tools find the ids by site and number, or by textbook and exercise number.
+      const found = await call(
+        'find_coding_problems',
+        { site: 'other', number: marker },
+        'study-log:read',
+      );
+      assert.equal(found.status, 200);
+      assert.deepEqual(((await found.json()) as { result: unknown }).result, [
+        {
+          id: problemId,
+          site: 'other',
+          number: marker,
+          title: 'AI memo problem',
+          memo: 'my approach',
+        },
+      ]);
+      const byTitle = await call(
+        'find_coding_problems',
+        { title: 'ai memo PROB', site: 'baekjoon' },
+        'study-log:read',
+      );
+      assert.deepEqual(((await byTitle.json()) as { result: unknown }).result, []);
+      const attempts = await call(
+        'find_exercise_attempts',
+        { textbook: marker.toLowerCase(), exerciseNumber: '1' },
+        'study-log:read',
+      );
+      assert.equal(attempts.status, 200);
+      const list = ((await attempts.json()) as { result: Record<string, unknown>[] }).result;
+      assert.equal(list.length, 1);
+      assert.deepEqual(list[0], {
+        id: attemptId,
+        textbook: marker,
+        chapter: 'Vectors',
+        exerciseNumber: '1',
+        date: '2040-05-01',
+        result: 'wrong',
+        note: 'mine\n\nHint',
+      });
+      // A read tool needs only the read scope and never changes anything.
+      assert.equal(
+        (await call('find_coding_problems', { limit: 0 }, 'study-log:read')).status,
+        400,
+      );
+
       // The algorithm problem memo (#556) is appended the same way and keeps its updated_at moving.
       await pool.query("UPDATE coding_problems SET updated_at = '2020-01-01' WHERE id = $1", [
         problemId,
@@ -201,6 +246,9 @@ test(
           ['append_study_log_memo', 'update', 'study_log', String(logId)],
           ['append_study_log_memo', 'update', 'study_log', String(logId)],
           ['append_exercise_attempt_note', 'update', 'exercise_attempt', String(attemptId)],
+          ['find_coding_problems', 'read', 'coding_problem', 'null'],
+          ['find_coding_problems', 'read', 'coding_problem', 'null'],
+          ['find_exercise_attempts', 'read', 'exercise_attempt', 'null'],
           ['append_coding_problem_memo', 'update', 'coding_problem', String(problemId)],
           ['append_coding_problem_memo', 'update', 'coding_problem', String(problemId)],
         ],
