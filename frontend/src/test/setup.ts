@@ -1,3 +1,6 @@
+// The shared setup first (project-standards#1512): jsdom stand-ins such as ResizeObserver that the design-system kit tests need.
+import './standard-setup';
+
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup, configure } from '@testing-library/react';
