@@ -77,6 +77,8 @@ function AppBody() {
           navigation="bottom-tabs"
           nav={nav}
           searchContent={searchContent}
+          searchHighlight
+          searchRecentKey="study-log:search"
           actions={
             <>
               {/* On the phone the Reviews tab carries the count (#587). */}
