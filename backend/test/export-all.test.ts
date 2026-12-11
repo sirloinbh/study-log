@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -128,4 +129,44 @@ test('the stream is valid JSON in batches, one snapshot, and cuts the connection
   await bad.attempt;
   assert.ok(bad.state().destroyed, 'a half-written file must not look complete');
   assert.ok(bad.state().released);
+});
+
+test('a client that left before a write does not leave the export waiting or holding the connection', async () => {
+  const queries: string[] = [];
+  let released = false;
+  const client = {
+    query: async (sql: string) => {
+      queries.push(sql);
+      return { rows: [] };
+    },
+    release: () => {
+      released = true;
+    },
+  };
+  // The socket is gone: write() reports a full buffer and no drain or close event will come.
+  const res = Object.assign(new EventEmitter(), {
+    headersSent: false,
+    destroyed: true,
+    writableEnded: false,
+    status() {
+      return this;
+    },
+    set() {
+      this.headersSent = true;
+      return this;
+    },
+    write: () => false,
+    end: () => undefined,
+    destroy: () => undefined,
+  });
+  const pool = { connect: async () => client };
+  const timeout = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('streamExport is still waiting')), 2000).unref(),
+  );
+  await Promise.race([
+    streamExport(pool as never, res as never, new Date('2026-12-03T00:00:00Z')),
+    timeout,
+  ]);
+  assert.equal(queries.at(-1), 'ROLLBACK');
+  assert.ok(released);
 });

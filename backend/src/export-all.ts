@@ -74,7 +74,10 @@ const batchSize = 500;
 
 // Writes one chunk and waits when the socket is full, so a big database is never held in memory.
 async function write(res: Response, chunk: string) {
+  // A client that already left has fired its close event, and nothing wakes a wait after that.
+  if (res.destroyed || res.writableEnded) return;
   if (res.write(chunk)) return;
+  if (res.destroyed) return;
   // A client that goes away never drains; wake on close too, so the DB connection is released.
   const stop = new AbortController();
   await Promise.race([
@@ -116,6 +119,7 @@ export async function streamExport(pool: Pool, res: Response, now: Date) {
           `FETCH ${batchSize} FROM export_cursor`,
         );
         if (!rows.length) break;
+        if (closed) return;
         const text = rows.map((r) => JSON.stringify(r.row)).join(',');
         await write(res, `${first ? '' : ','}${text}`);
         first = false;
