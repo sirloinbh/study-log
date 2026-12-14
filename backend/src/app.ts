@@ -62,6 +62,7 @@ import {
 } from './textbook-link.js';
 import { textbookRoutes } from './textbooks.js';
 import { claudeTranslator, type Translator } from './translation.js';
+import { scopedPool, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -70,7 +71,7 @@ types.setTypeParser(1082, (value) => value);
 setInt8Parser(types);
 
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: () => string;
     translator?: Translator;
@@ -104,6 +105,8 @@ export function createApp(
     calendarSyncDelayMs?: number;
   } = {},
 ) {
+  // Every request's queries run as the signed-in user (#577); jobs started outside the app use the plain pool.
+  const pool = scopedPool(basePool);
   const fileStorage = options.fileStorage ?? s3Storage();
   const today = options.today ?? (() => serviceDate());
   const app = express();
@@ -128,6 +131,7 @@ export function createApp(
   app.use(express.json({ limit: '256kb' }));
   // #221: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
+  app.use('/api', userScope(options.auth !== undefined));
   app.get('/api/me', meHandler);
   // #366: a change to schedules, reviews or study logs (which create reviews) syncs the Google calendar.
   const calendarClient = options.googleCalendarClient ?? googleCalendarClient();
