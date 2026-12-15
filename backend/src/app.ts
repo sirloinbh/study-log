@@ -62,7 +62,7 @@ import {
 } from './textbook-link.js';
 import { textbookRoutes } from './textbooks.js';
 import { claudeTranslator, type Translator } from './translation.js';
-import { type Access, currentIsOwner, scopedPool, userScope } from './user-scope.js';
+import { type Access, currentIsOwner, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -244,7 +244,8 @@ export function createApp(
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'study-log',
-    tools,
+    // With the sign-in on, a tool call runs as the user its signed token names (#577).
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
