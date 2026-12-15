@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { currentUserId, LOCAL_USER_ID, scopedPool, userScope } from '../src/user-scope.js';
+import { currentUserId, scopedPool, userScope } from '../src/user-scope.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -35,7 +35,7 @@ function fakePool(options: { failReset?: boolean } = {}) {
   return { pool: pool as unknown as Pool, calls, state };
 }
 
-const runAs = (authEnabled: boolean, req: object, run: () => Promise<unknown>) =>
+const runAs = (req: object, run: () => Promise<unknown>) =>
   new Promise<{ status: number | undefined; result: unknown }>((resolve, reject) => {
     let status: number | undefined;
     const res = {
@@ -47,7 +47,7 @@ const runAs = (authEnabled: boolean, req: object, run: () => Promise<unknown>) =
         resolve({ status, result: undefined });
       },
     };
-    userScope(authEnabled)(req as never, res as never, () => {
+    userScope()(req as never, res as never, () => {
       run().then((result) => resolve({ status, result }), reject);
     });
   });
@@ -55,7 +55,7 @@ const runAs = (authEnabled: boolean, req: object, run: () => Promise<unknown>) =
 test('a request runs its queries as the signed-in user and the user is reset on release', async () => {
   const { pool, calls, state } = fakePool();
   const scoped = scopedPool(pool);
-  await runAs(true, { path: '/x', user: { id: 'user-a' } }, async () => {
+  await runAs({ path: '/x', user: { id: 'user-a' } }, async () => {
     assert.equal(currentUserId(), 'user-a');
     await scoped.query('SELECT 1');
   });
@@ -71,7 +71,7 @@ test('a request runs its queries as the signed-in user and the user is reset on 
 
 test('a connection that cannot be reset is destroyed, not pooled', async () => {
   const { pool, state } = fakePool({ failReset: true });
-  await runAs(true, { path: '/x', user: { id: 'user-a' } }, async () => {
+  await runAs({ path: '/x', user: { id: 'user-a' } }, async () => {
     const client = await scopedPool(pool).connect();
     client.release();
   });
@@ -90,14 +90,9 @@ test('outside a request the plain pool is used and nothing is set', async () => 
   assert.equal((scopedPool(pool) as unknown as { marker: string }).marker, 'kept');
 });
 
-test('with the sign-in on, a request with no user is refused; the health check is not', async () => {
-  const refused = await runAs(true, { path: '/notes' }, async () => 'ran');
+test('a request with no user is refused; the health check is not', async () => {
+  const refused = await runAs({ path: '/notes' }, async () => 'ran');
   assert.equal(refused.status, 401);
-  const health = await runAs(true, { path: '/health' }, async () => currentUserId());
+  const health = await runAs({ path: '/health' }, async () => currentUserId());
   assert.equal(health.result, undefined);
-});
-
-test('with the sign-in off (local run), every request is the local user', async () => {
-  const local = await runAs(false, { path: '/x' }, async () => currentUserId());
-  assert.equal(local.result, LOCAL_USER_ID);
 });

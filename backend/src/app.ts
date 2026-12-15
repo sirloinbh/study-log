@@ -105,8 +105,9 @@ export function createApp(
     calendarSyncDelayMs?: number;
   } = {},
 ) {
-  // Every request's queries run as the signed-in user (#577); jobs started outside the app use the plain pool.
-  const pool = scopedPool(basePool);
+  // With the sign-in on, every request's queries run as the signed-in user (#577). Jobs started outside the app
+  // and a local run without sign-in use the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const fileStorage = options.fileStorage ?? s3Storage();
   const today = options.today ?? (() => serviceDate());
   const app = express();
@@ -130,8 +131,10 @@ export function createApp(
   );
   app.use(express.json({ limit: '256kb' }));
   // #221: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
-  app.use('/api', userScope(options.auth !== undefined));
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   // #366: a change to schedules, reviews or study logs (which create reviews) syncs the Google calendar.
   const calendarClient = options.googleCalendarClient ?? googleCalendarClient();

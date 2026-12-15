@@ -9,9 +9,9 @@ Every request's queries run on a connection whose `app.user_id` is the signed-in
 
 ## Changes
 
-- `backend/src/user-scope.ts`: `userScope` (keeps `req.user.id` for the request; 401 with no user when the sign-in is on; the local user when it is off; `/api/health` passes), `scopedPool` (sets `app.user_id` on every connection a request uses and resets it on release, destroying a connection that cannot be reset).
-- `backend/src/app.ts`: routes get the scoped pool; `userScope` runs right after the sign-in. Jobs started in `server.ts` keep the plain pool.
-- `backend/test/user-scope.test.ts`: five tests with a fake pool.
+- `backend/src/user-scope.ts`: `userScope` (keeps `req.user.id` for the request; 401 with no user; `/api/health` passes), `scopedPool` (sets `app.user_id` on every connection a request uses and resets it on release, destroying a connection that cannot be reset).
+- `backend/src/app.ts`: with the sign-in on, routes get the scoped pool and `userScope` runs right after it. A local run without sign-in, tests with a fake pool, and jobs started in `server.ts` keep the plain pool.
+- `backend/test/user-scope.test.ts`: four tests with a fake pool.
 
 ## Next stages (same issue, held for the user's merge confirmation)
 
@@ -20,6 +20,6 @@ Every request's queries run on a connection whose `app.user_id` is the signed-in
 
 ## Verification
 
-- `tsx --test test/user-scope.test.ts`: 5 pass, 0 fail
+- `tsx --test test/user-scope.test.ts`: 4 pass, 0 fail
 - `tsc -p tsconfig.check.json`, `eslint --max-warnings 0` and `prettier --check` on the changed files: clean
 - Full test suite and e2e: run by CI.

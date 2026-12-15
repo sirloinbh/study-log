@@ -9,8 +9,6 @@ import type { Pool, PoolClient } from 'pg';
 
 /** The setting the row-level security policies read. */
 const USER_SETTING = 'app.user_id';
-/** The user of a local run with no sign-in (NODE_ENV=development or test). */
-export const LOCAL_USER_ID = 'local';
 
 const current = new AsyncLocalStorage<{ userId: string }>();
 
@@ -35,12 +33,12 @@ function userIdOf(req: Request): string | undefined {
 }
 
 /**
- * Keeps the user for the rest of the request. With the sign-in on, a request with no user is refused (the sign-in
- * middleware already did that; this is the second guard). With it off (local run), every request is `LOCAL_USER_ID`.
+ * Keeps the user for the rest of the request. A request with no user is refused (the sign-in middleware already did
+ * that; this is the second guard). Register it only when the sign-in is on, right after it.
  */
-export function userScope(authEnabled: boolean): RequestHandler {
+export function userScope(): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
-    const userId = userIdOf(req) ?? (authEnabled ? undefined : LOCAL_USER_ID);
+    const userId = userIdOf(req);
     // The one route the sign-in lets through with no session (the health check): it touches no user data.
     if (userId === undefined && req.path === '/health') {
       next();
