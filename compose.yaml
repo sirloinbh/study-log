@@ -57,6 +57,7 @@ services:
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
       # The shared-auth user id of the owner (#577): while the database role skips row-level security, only this user may use the API.
       OWNER_USER_ID: ${OWNER_USER_ID:-}
+      ME_SUMMARY_TOKEN: ${ME_SUMMARY_TOKEN:-}
       # shared-ai's public key; /internal/tools is served only when it is set (project-standards docs/ai-tools.md).
       AI_TOOLS_PUBLIC_KEY: ${AI_TOOLS_PUBLIC_KEY:-}
     networks:

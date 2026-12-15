@@ -26,6 +26,21 @@ export const meResponse = z.object({
   }),
 });
 
+// What the account center counts for the signed-in user (#1600): numbers and times, never a row.
+export const meSummaryResponse = z.object({
+  app: z.string(),
+  generatedAt: z.string(),
+  total: z.number().int(),
+  lastActivityAt: z.string().nullable(),
+  tables: z.array(
+    z.object({
+      table: z.string(),
+      count: z.number().int(),
+      lastActivityAt: z.string().nullable(),
+    }),
+  ),
+});
+
 export const goalResponse = z.object({
   date,
   goalMinutes: count,

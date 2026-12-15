@@ -184,6 +184,7 @@ export async function withApi(
     requestsPerMinute?: number;
     auth?: express.RequestHandler;
     access?: Access;
+    meSummaryToken?: string;
     scheduleCatchUp?: boolean;
     solvedAcClient?: SolvedAcClient;
     solvedAcHandle?: string;
