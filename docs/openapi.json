@@ -10358,13 +10358,40 @@
                   "string",
                   "null"
                 ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "user"
+                ]
+              },
+              "plan": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "consentVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "email",
               "name",
-              "image"
+              "image",
+              "role",
+              "plan",
+              "timeZone",
+              "locale",
+              "consentVersion"
             ],
             "additionalProperties": false
           }

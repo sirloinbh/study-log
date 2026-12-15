@@ -18,6 +18,11 @@ export const meResponse = z.object({
     email: z.string().nullable(),
     name: z.string().nullable(),
     image: z.string().nullable(),
+    role: z.enum(['owner', 'user']),
+    plan: z.string(),
+    timeZone: z.string(),
+    locale: z.string(),
+    consentVersion: z.string().nullable(),
   }),
 });
 

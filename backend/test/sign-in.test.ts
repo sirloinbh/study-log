@@ -64,7 +64,16 @@ test('with a session the API answers and /api/me returns the user', async () => 
       const me = await call('/api/me', signedIn);
       assert.equal(me.status, 200);
       expectResponse(operations, 'GET /api/me', me);
-      assert.deepEqual(me.data, { user });
+      assert.deepEqual(me.data, {
+        user: {
+          ...user,
+          role: 'user',
+          plan: 'free',
+          timeZone: 'Asia/Seoul',
+          locale: 'ko',
+          consentVersion: null,
+        },
+      });
       assert.equal((await call('/api/textbooks', signedIn)).status, 200);
     },
     { auth },
