@@ -16,6 +16,7 @@ const server = createApp(pool, {
   auth,
   access,
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
+  meSummaryToken: process.env['ME_SUMMARY_TOKEN'],
 }).listen(port, host, () => console.log(`API http://${host}:${port}`));
 // The daily review reminder email (#365); off unless both addresses are set. It is the owner's, so it runs as the
 // owner (#577).

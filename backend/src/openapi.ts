@@ -65,6 +65,7 @@ import {
   goalResponse,
   healthResponse,
   meResponse,
+  meSummaryResponse,
   patternsResponse,
   reviewStatsResponse,
   textbookStatsResponse,
@@ -141,6 +142,11 @@ export const operations: Record<string, Operation> = {
   'GET /api/me': {
     summary: 'Get the signed-in user',
     response: ['Me', meResponse],
+    status: [200, 401, 503],
+  },
+  'GET /api/me/summary': {
+    summary: 'Count the signed-in user’s records for the account center',
+    response: ['MeSummary', meSummaryResponse],
     status: [200, 401, 503],
   },
 

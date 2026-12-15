@@ -47,6 +47,7 @@ import { type SolvedAcClient, solvedAcClient } from './solvedac.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
+import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import { statsRoutes } from './stats.js';
@@ -98,6 +99,8 @@ export function createApp(
     // Off in the schedule tests, which move the days at moments of their own (#270).
     scheduleCatchUp?: boolean;
     toolsPublicKey?: string | undefined;
+    // The token shared-auth sends to read a user's summary (#1600). None: only the signed-in route exists.
+    meSummaryToken?: string | undefined;
     solvedAcClient?: SolvedAcClient;
     // The solved.ac account to import from (SOLVEDAC_HANDLE) (#369).
     solvedAcHandle?: string;
@@ -252,6 +255,22 @@ export function createApp(
   });
   // #533: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
+  // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
+  registerMeSummary(app, {
+    app: 'study-log',
+    pool,
+    tables: [
+      ['study_logs', 'updated_at'],
+      ['textbooks', 'updated_at'],
+      ['exercises', 'updated_at'],
+      ['exercise_attempts', 'created_at'],
+      ['coding_problems', 'updated_at'],
+      ['retrospectives', 'updated_at'],
+      ['reviews', 'updated_at'],
+      ['schedules', 'updated_at'],
+    ],
+    serviceToken: options.meSummaryToken,
+  });
   app.use('/api', notFound);
   app.use(errorHandler);
   return app;
