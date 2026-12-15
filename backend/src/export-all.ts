@@ -70,6 +70,21 @@ export const exportFileSchema = z.object({
   ),
 });
 
+// Tables that still hold the owner's single-owner data (no user_id yet): another user's file has them empty (#1631).
+// The other tables are read through the scoped pool, so row-level security keeps each file to its user's rows.
+const ownerOnlyExportTables = new Set<string>([
+  'app_settings',
+  'goal_settings',
+  'goal_metrics',
+  'level_plans',
+  'level_results',
+  'plan_revisions',
+  'sub_goals',
+  'goal_links',
+  'calendar_events',
+  'reminder_sends',
+]);
+
 const batchSize = 500;
 
 // Writes one chunk and waits when the socket is full, so a big database is never held in memory.
@@ -88,7 +103,7 @@ async function write(res: Response, chunk: string) {
 
 // Streams the file. All tables are read in one read-only repeatable-read transaction, so the file
 // is one consistent snapshot, and each table is read through a cursor in batches.
-export async function streamExport(pool: Pool, res: Response, now: Date) {
+export async function streamExport(pool: Pool, res: Response, now: Date, owner = true) {
   const client = await pool.connect();
   let closed = false;
   res.on('close', () => {
@@ -108,6 +123,10 @@ export async function streamExport(pool: Pool, res: Response, now: Date) {
     );
     for (const [index, table] of exportedTables.entries()) {
       // Names come from the constant list above, never from the request.
+      if (!owner && ownerOnlyExportTables.has(table)) {
+        await write(res, `${index ? ',' : ''}${JSON.stringify(table)}:[]`);
+        continue;
+      }
       await client.query(
         `DECLARE export_cursor NO SCROLL CURSOR FOR SELECT to_jsonb(t) AS row FROM "${table}" t`,
       );

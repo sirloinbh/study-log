@@ -205,7 +205,7 @@ export function retrospectiveRoutes(pool: Pool, today: () => string, drafter: Dr
       // xmax is 0 only on a row this statement inserted, so a replaced one is told from a new one.
       const { rows } = await client.query(
         `INSERT INTO retrospectives (kind, period_start, period_end, body) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (kind, period_start)
+         ON CONFLICT (user_id, kind, period_start)
          DO UPDATE SET body = EXCLUDED.body, updated_at = now()
          RETURNING ${columns}, (xmax = 0) AS created`,
         [period.kind, period.from, period.to, body],

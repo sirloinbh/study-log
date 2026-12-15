@@ -17,6 +17,7 @@ import type { SolvedAcClient } from '../src/solvedac.js';
 import { migrate, readMigrations } from '../src/standard/migrations.js';
 import type { LinkFetcher, LinkReader } from '../src/textbook-link.js';
 import type { Translator } from '../src/translation.js';
+import type { Access } from '../src/user-scope.js';
 import { checkAnswer } from './answer-check.js';
 
 // Ports the fetch standard refuses to connect to ("bad port"), as listed in the Fetch spec's
@@ -182,6 +183,7 @@ export async function withApi(
     fileStorage?: FileStorage;
     requestsPerMinute?: number;
     auth?: express.RequestHandler;
+    access?: Access;
     scheduleCatchUp?: boolean;
     solvedAcClient?: SolvedAcClient;
     solvedAcHandle?: string;

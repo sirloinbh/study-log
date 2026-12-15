@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type express from 'express';
+import { Client, Pool } from 'pg';
+
+import { dbIsolated } from '../src/user-scope.js';
+import { isolatedSchema, withApi } from './helpers.js';
+
+const url = process.env['TEST_DATABASE_URL'];
+
+// The sign-in stand-in: the test names the user in a header.
+const asHeader: express.RequestHandler = (req, _res, next) => {
+  const id = req.headers['x-test-user'];
+  (req as { user?: unknown }).user = { id: typeof id === 'string' ? id : 'nobody' };
+  next();
+};
+const as = (id: string) => ({ 'x-test-user': id });
+
+// #577, project-standards#1321 and #1631: with the database role that row-level security applies to, one user
+// cannot read, change or export another user's rows. Needs a test DB where this role may create roles.
+test(
+  'one user cannot reach another user’s rows, and a non-owner is refused while the role skips row-level security',
+  { skip: !url },
+  async (t) => {
+    const connection = await isolatedSchema(url, t);
+    const schema = new URL(connection).searchParams.get('options')?.match(/search_path=(\w+)/)?.[1];
+    const role = `ul_${process.pid}`;
+    const admin = new Client({ connectionString: url });
+    await admin.connect();
+    await admin.query(`DROP OWNED BY ${role}`).catch(() => undefined);
+    await admin.query(`DROP ROLE IF EXISTS ${role}`);
+    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
+    await admin.query(`GRANT USAGE ON SCHEMA ${schema}, public TO ${role}`);
+    await admin.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+    await admin.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+    const roleUrl = new URL(connection);
+    roleUrl.username = role;
+    roleUrl.password = 'pw';
+    const rolePool = new Pool({ connectionString: roleUrl.toString() });
+    const ownerPool = new Pool({ connectionString: connection });
+    t.after(async () => {
+      await rolePool.end();
+      await ownerPool.end();
+      await admin.query(`DROP OWNED BY ${role}`);
+      await admin.query(`DROP ROLE ${role}`);
+      await admin.end();
+    });
+
+    assert.equal(await dbIsolated(rolePool), true);
+    assert.equal(await dbIsolated(ownerPool), false);
+
+    // Isolated database: every user is let in and sees only their own rows.
+    const access = { ownerUserId: 'owner', isolated: true };
+    await withApi(
+      rolePool,
+      async (call) => {
+        const created = await call('/api/textbooks', {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { title: 'A only' },
+        });
+        assert.equal(created.status, 201);
+        const id = (created.data['textbook'] as { id: number }).id;
+
+        const listA = await call('/api/textbooks', { headers: as('user-a') });
+        assert.equal((listA.data['textbooks'] as unknown[]).length, 1);
+        const listB = await call('/api/textbooks', { headers: as('user-b') });
+        assert.deepEqual(listB.data['textbooks'], [], 'user B sees nothing of user A');
+        const deleted = await call(`/api/textbooks/${id}`, {
+          method: 'DELETE',
+          headers: as('user-b'),
+        });
+        assert.equal(deleted.status, 404, 'user B cannot delete user A’s textbook');
+        const stillThere = await call('/api/textbooks', { headers: as('user-a') });
+        assert.equal((stillThere.data['textbooks'] as unknown[]).length, 1);
+
+        const exportB = await call('/api/export/all.json', { headers: as('user-b') });
+        assert.equal(exportB.status, 200);
+        const tables = (exportB.data['tables'] ?? {}) as Record<string, unknown[]>;
+        assert.deepEqual(tables['textbooks'], [], 'user B’s file holds none of user A’s rows');
+        const exportA = await call('/api/export/all.json', { headers: as('user-a') });
+        const aTables = (exportA.data['tables'] ?? {}) as Record<string, unknown[]>;
+        assert.equal(aTables['textbooks']?.length, 1);
+
+        const level = await call('/api/level', { headers: as('user-b') });
+        assert.equal(level.status, 403, 'the single-owner Level module is closed to other users');
+      },
+      { auth: asHeader, access },
+    );
+
+    // A role that skips row-level security: only the owner is let in.
+    await withApi(
+      ownerPool,
+      async (call) => {
+        const other = await call('/api/textbooks', { headers: as('user-b') });
+        assert.equal(other.status, 403);
+        const owner = await call('/api/textbooks', { headers: as('owner') });
+        assert.equal(owner.status, 200);
+      },
+      { auth: asHeader, access: { ownerUserId: 'owner', isolated: false } },
+    );
+  },
+);
+
+// A new table must either hold user data (user_id and a forced policy) or be listed here as shared on purpose.
+const sharedTables = new Set([
+  'schema_migrations',
+  'app_settings',
+  'holiday_years',
+  'holidays',
+  'calendar_connection',
+  'calendar_events',
+  'reminder_sends',
+  'goal_settings',
+  'goal_metrics',
+  'level_plans',
+  'level_results',
+  'plan_revisions',
+  'sub_goals',
+  'goal_links',
+]);
+
+test(
+  'every table is either shared on purpose or scoped to a user with a forced policy',
+  { skip: !url },
+  async (t) => {
+    const connection = await isolatedSchema(url, t);
+    const pool = new Pool({ connectionString: connection });
+    t.after(() => pool.end());
+    const { rows } = await pool.query<{
+      table: string;
+      scoped: boolean;
+      forced: boolean;
+      policy: boolean;
+    }>(
+      `SELECT c.relname AS table,
+            EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'user_id' AND NOT a.attisdropped) AS scoped,
+            c.relforcerowsecurity AS forced,
+            EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid) AS policy
+       FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = current_schema()::regnamespace`,
+    );
+    const problems = rows.flatMap((row) =>
+      sharedTables.has(row.table)
+        ? []
+        : row.scoped && row.forced && row.policy
+          ? []
+          : [
+              `${row.table}: no user_id, forced row-level security and policy (add it to 049 or to sharedTables)`,
+            ],
+    );
+    assert.deepEqual(problems, []);
+  },
+);
+
+test('without OWNER_USER_ID the API refuses to start on a role that skips row-level security', async () => {
+  const { accessFromEnv } = await import('../src/user-scope.js');
+  const pool = (isolated: boolean) => ({ query: async () => ({ rows: [{ isolated }] }) });
+  await assert.rejects(accessFromEnv(pool(false) as never, {}), /OWNER_USER_ID is required/);
+  assert.deepEqual(await accessFromEnv(pool(false) as never, { OWNER_USER_ID: 'owner' }), {
+    ownerUserId: 'owner',
+    isolated: false,
+  });
+  assert.deepEqual(await accessFromEnv(pool(true) as never, {}), {
+    ownerUserId: undefined,
+    isolated: true,
+  });
+});

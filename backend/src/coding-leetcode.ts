@@ -64,7 +64,7 @@ export function leetCodeRoutes(
         const { rows } = await db.query<{ id: number }>(
           `INSERT INTO coding_problems (site, problem_key, title, url, difficulty)
            VALUES ('leetcode', $1, $2, $3, $4)
-           ON CONFLICT (site, problem_key) DO NOTHING RETURNING id`,
+           ON CONFLICT (user_id, site, problem_key) DO NOTHING RETURNING id`,
           [
             item.slug,
             item.title,
