@@ -1,5 +1,5 @@
 {
-  "centralSha": "958d8f7ce96840fb54db582561eab0a5664fa6a3",
+  "centralSha": "4dee91c468da5604b75b1eb296375f0c7c526be7",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -185,7 +185,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "bdde46d4e9c4a75813e998fd565f06a42f212b49e45c4a05003b13aabfa50f3f",
+      "sha256": "0dbf220d7582965815b11c47a80ac702ce7b203c2e3c607867bff15da66906e8",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -289,7 +289,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.1",
+        "dependencies.@sirloinbh/auth-client": "1.2.0",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
         "dependencies.express": "5.3.0",
@@ -311,8 +311,8 @@
     },
     "backend/src/standard/auth.ts": {
       "mode": "full",
-      "sha256": "4eb8166a19400c990832e373ba7dcc49092d48b88ed58cd7dd132d077276d6d4",
-      "source": "templates/app/backend/src/standard/auth.ts"
+      "sha256": "2422ffed0acb1ecff8e6e5ad5728ba805da8da4d851b02fcd0231a45bb18c247",
+      "source": "templates/app/backend/src/standard/auth.ts.tmpl"
     },
     "backend/src/standard/db.ts": {
       "mode": "full",
@@ -333,6 +333,11 @@
       "mode": "full",
       "sha256": "0063f7355b852574a6aa7903ce5e60c92b7540425d1221e53d539458bc1a22b3",
       "source": "templates/app/backend/src/standard/level.ts"
+    },
+    "backend/src/standard/me-summary.ts": {
+      "mode": "full",
+      "sha256": "a2b85db027291b0c41a1bf8bb95b984e814759396c627dcd66a0f2f1b0900168",
+      "source": "templates/me-summary/backend/src/standard/me-summary.ts"
     },
     "backend/src/standard/migrate.ts": {
       "mode": "full",
@@ -361,8 +366,13 @@
     },
     "backend/src/standard/tools.ts": {
       "mode": "full",
-      "sha256": "ebbb4ec89710d1f410ad274c617715f2cef21415c4ffd7fabdb400fc3e2c06c1",
+      "sha256": "4da3c0a447a5daee2b66e502a75d908b6f8f831d4199a0a6705033bb28f5011a",
       "source": "templates/app/backend/src/standard/tools.ts"
+    },
+    "backend/src/standard/user-data.ts": {
+      "mode": "full",
+      "sha256": "b381663ad03aae2651d4a3e640f68b9ea06981b46b2cdc102ccca14ec089377c",
+      "source": "templates/user-data/backend/src/standard/user-data.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -546,7 +556,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "e270b1346e904e47529f6bc84edbe6914116740449bb22c5e92b84fc04e59d07",
+      "sha256": "5b467a93634f3a9db5636f60fcb4fb3578909c67d5a8ed55ec1643f3cab253dd",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -555,7 +565,7 @@
         "packageManager": "npm@11.19.0",
         "engines.node": "24.21.0",
         "engines.npm": "11.19.0",
-        "dependencies.@sirloinbh/auth-client": "1.1.1",
+        "dependencies.@sirloinbh/auth-client": "1.2.0",
         "dependencies.@sirloinbh/design-tokens": "1.1.1",
         "dependencies.@sirloinbh/goal-levels": "1.0.0",
         "devDependencies.@sirloinbh/tsconfig": "1.1.0",
@@ -595,7 +605,7 @@
     },
     "frontend/public/offline.html": {
       "mode": "full",
-      "sha256": "27a46a63145f633ad54ab618e84837c0170b7447041c0e8790a3c774f1f88c24",
+      "sha256": "939cfc1aeb196f1dfc899fdb82462f32073573b9209ca6c8c45dec8c6cced10e",
       "source": "templates/app/frontend/public/offline.html.tmpl"
     },
     "frontend/public/sw.js": {
@@ -2205,7 +2215,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "ad39bcf7c29853d0776f79af37e9fded8e813a256e652f94c8839f41b8121633",
+      "sha256": "3eee4e59fd0c2698044404d786d56d7ed0eaaa200b0e2e2fabfa73f54cb2b6e6",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
@@ -2350,7 +2360,7 @@
     },
     "frontend/src/sign-in.tsx": {
       "mode": "full",
-      "sha256": "ec61994f2f10adbca90aad896c5f9014d80473a1ae32b4000acdcdd993d88412",
+      "sha256": "c83a65c8df6f6c8550cc0608729a69881cb57cb7d021e146779c7569a7048260",
       "source": "templates/ui/frontend/src/sign-in.tsx"
     },
     "frontend/src/test/standard-setup.ts": {
@@ -2450,12 +2460,12 @@
     },
     "scripts/claude-skills.mjs": {
       "mode": "full",
-      "sha256": "76b1ede5f552f83b47df6be4128fbc3c08d5982a717601c0411e12295cd70fd2",
+      "sha256": "1b080fb38889925a6858181467a92eced0f7a5ec2385e1fad1394eb618c8dd3c",
       "source": "templates/app/scripts/claude-skills.mjs"
     },
     "scripts/contract.mjs": {
       "mode": "full",
-      "sha256": "abab9822dac0cd56188812efac00fc306e71f2a89e02d26d5393989bde578b19",
+      "sha256": "8487b5938f5501bc1532983974c853137b8ddd53357bd42449c1da676f705c43",
       "source": "templates/app/scripts/contract.mjs"
     },
     "scripts/gh-project.ps1": {
@@ -2534,7 +2544,7 @@
     "@sirloinbh/prettier-config": "1.0.0",
     "@sirloinbh/tsconfig": "1.1.0",
     "@sirloinbh/design-tokens": "1.1.1",
-    "@sirloinbh/auth-client": "1.1.1",
+    "@sirloinbh/auth-client": "1.2.0",
     "@sirloinbh/goal-levels": "1.0.0"
   },
   "registry": {
