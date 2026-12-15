@@ -121,14 +121,15 @@ async function scopedClient(pool: Pool, userId: string): Promise<PoolClient> {
 
 /**
  * The pool a request uses. Inside a request (`userScope` ran) every `connect()` and `query()` runs on a connection
- * whose `app.user_id` is the signed-in user; outside a request it is the plain pool.
+ * whose `app.user_id` is the signed-in user; outside a request it is the plain pool. `resolve` says who the user is
+ * (default: the request's user); `userPool` fixes it.
  */
-export function scopedPool(pool: Pool): Pool {
+export function scopedPool(pool: Pool, resolve: () => string | undefined = currentUserId): Pool {
   return new Proxy(pool, {
     get(target, property, receiver) {
       if (property === 'connect') {
         return (...args: unknown[]) => {
-          const userId = currentUserId();
+          const userId = resolve();
           if (userId === undefined || args.length > 0)
             return (target.connect as (...a: unknown[]) => unknown)(...args);
           return scopedClient(target, userId);
@@ -136,7 +137,7 @@ export function scopedPool(pool: Pool): Pool {
       }
       if (property === 'query') {
         return async (...args: unknown[]) => {
-          const userId = currentUserId();
+          const userId = resolve();
           if (userId === undefined) return (target.query as (...a: unknown[]) => unknown)(...args);
           const client = await scopedClient(target, userId);
           try {
@@ -152,4 +153,42 @@ export function scopedPool(pool: Pool): Pool {
         : value;
     },
   });
+}
+
+/**
+ * A pool whose every query runs as one fixed user (#577 stage 3): for the jobs that have no request, such as the
+ * reminder email, which belongs to the owner. With no user (a local run without sign-in) it is the plain pool.
+ */
+export function userPool(pool: Pool, userId: string | undefined): Pool {
+  return userId === undefined ? pool : scopedPool(pool, () => userId);
+}
+
+/** Runs `fn` as `userId`: every query of a `scopedPool` inside it uses that user. For the AI tool calls. */
+export function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  return current.run({ userId, owner: true }, fn);
+}
+
+/**
+ * The AI tools run for the user the signed call names (`caller.owner`). A read tool queries the pool, so it runs
+ * inside `runAsUser`; a write tool gets a transaction client opened before the call, so the user is set for that
+ * transaction only (`set_config(..., true)`).
+ */
+export function toolsAsCaller<
+  T extends { access: 'read' | 'write'; run: (...args: never[]) => Promise<unknown> },
+>(list: readonly T[]): T[] {
+  return list.map((tool) => ({
+    ...tool,
+    run: async (
+      input: unknown,
+      context: { db: { query: Pool['query'] }; caller: { owner: string } },
+    ) => {
+      const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
+      if (tool.access === 'read') return runAsUser(context.caller.owner, () => run(input, context));
+      await context.db.query('SELECT set_config($1, $2, true)', [
+        USER_SETTING,
+        context.caller.owner,
+      ]);
+      return run(input, context);
+    },
+  }));
 }

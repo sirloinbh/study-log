@@ -3,7 +3,13 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { currentUserId, scopedPool, userScope } from '../src/user-scope.js';
+import {
+  currentUserId,
+  scopedPool,
+  toolsAsCaller,
+  userPool,
+  userScope,
+} from '../src/user-scope.js';
 
 type Call = { text: string; values?: unknown[] };
 
@@ -95,4 +101,49 @@ test('a request with no user is refused; the health check is not', async () => {
   assert.equal(refused.status, 401);
   const health = await runAs({ path: '/health' }, async () => currentUserId());
   assert.equal(health.result, undefined);
+});
+
+// #577 stage 3: jobs and AI tools have no request, so they name their user.
+test('userPool runs every query as the fixed user, and is the plain pool with no user', async () => {
+  const { pool, calls } = fakePool();
+  await userPool(pool, 'owner-1').query('SELECT 1');
+  assert.deepEqual(calls[0], {
+    text: 'SELECT set_config($1, $2, false)',
+    values: ['app.user_id', 'owner-1'],
+  });
+  assert.equal(userPool(pool, undefined), pool);
+});
+
+test('a read tool runs as the caller, a write tool sets the caller for its transaction', async () => {
+  const seen: Array<string | undefined> = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      seen.push(currentUserId());
+      return { result: 'ok' };
+    },
+  });
+  const [read, write] = toolsAsCaller([make('read'), make('write')]);
+  const queries: Call[] = [];
+  const db = {
+    async query(text: string, values?: unknown[]) {
+      queries.push(values ? { text, values } : { text });
+      return { rows: [] };
+    },
+  };
+  const context = { db, caller: { owner: 'user-7' } };
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  await (read?.run as unknown as Run)({}, context);
+  assert.deepEqual(seen, ['user-7']);
+  assert.equal(queries.length, 0);
+  await (write?.run as unknown as Run)({}, context);
+  assert.deepEqual(queries[0], {
+    text: 'SELECT set_config($1, $2, true)',
+    values: ['app.user_id', 'user-7'],
+  });
+  assert.equal(
+    seen[1],
+    undefined,
+    'a write tool sets the user on its transaction, not on the request',
+  );
 });
