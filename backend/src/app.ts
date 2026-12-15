@@ -62,13 +62,19 @@ import {
 } from './textbook-link.js';
 import { textbookRoutes } from './textbooks.js';
 import { claudeTranslator, type Translator } from './translation.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, currentIsOwner, scopedPool, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
 
 // BIGINT ids come back as JS numbers; a value a number cannot hold exactly throws (ADR-0025).
 setInt8Parser(types);
+
+// The Google calendar link is the owner's alone until it has a user_id (#577): other users never trigger its sync.
+const ownerOnly =
+  (handler: express.RequestHandler): express.RequestHandler =>
+  (req, res, next) =>
+    currentIsOwner() ? handler(req, res, next) : next();
 
 export function createApp(
   basePool: Pool,
@@ -87,6 +93,8 @@ export function createApp(
     fileStorage?: FileStorage;
     requestsPerMinute?: number;
     auth?: express.RequestHandler | undefined;
+    // Who may use the API while the database does not keep users apart (#577); see user-scope.ts. Unset: everyone.
+    access?: Access | undefined;
     // Off in the schedule tests, which move the days at moments of their own (#270).
     scheduleCatchUp?: boolean;
     toolsPublicKey?: string | undefined;
@@ -133,7 +141,7 @@ export function createApp(
   // #221: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   // #366: a change to schedules, reviews or study logs (which create reviews) syncs the Google calendar.
@@ -154,7 +162,7 @@ export function createApp(
       '/api/exercises',
       '/api/exercise-attempts',
     ],
-    calendarSyncHook(pool, calendarRunner),
+    ownerOnly(calendarSyncHook(pool, calendarRunner)),
   );
   app.use(
     '/api/calendar-sync',

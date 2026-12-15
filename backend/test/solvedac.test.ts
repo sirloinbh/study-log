@@ -226,6 +226,6 @@ test('the import needs a valid handle and reads every page before touching the d
   assert.deepEqual(pages, [1, 2]);
   const insert = statements.find((s) => /INSERT INTO coding_problems/.test(s.text));
   assert.ok(insert);
-  assert.match(insert.text, /ON CONFLICT \(site, problem_key\) DO NOTHING/);
+  assert.match(insert.text, /ON CONFLICT \(user_id, site, problem_key\) DO NOTHING/);
   assert.equal((insert.values?.[0] as string[]).length, 53);
 });

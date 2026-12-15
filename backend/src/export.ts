@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 
 import { calendarDate } from './dates.js';
 import { streamExport } from './export-all.js';
+import { currentIsOwner } from './user-scope.js';
 
 const exportDate = calendarDate(
   z.string({ error: 'The date format is invalid' }),
@@ -169,7 +170,7 @@ export function exportRoutes(pool: Pool, today: () => string) {
   });
 
   router.get('/all.json', async (_req, res) => {
-    await streamExport(pool, res, new Date());
+    await streamExport(pool, res, new Date(), currentIsOwner());
   });
 
   return router;

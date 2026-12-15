@@ -10,7 +10,45 @@ import type { Pool, PoolClient } from 'pg';
 /** The setting the row-level security policies read. */
 const USER_SETTING = 'app.user_id';
 
-const current = new AsyncLocalStorage<{ userId: string }>();
+const current = new AsyncLocalStorage<{ userId: string; owner: boolean }>();
+
+/**
+ * Who may use the API (#577). `ownerUserId` is the shared-auth id of the one user who has data today (OWNER_USER_ID).
+ * `isolated` is true when the database role cannot skip row-level security (`dbIsolated`); until it is, the rows of
+ * different users are not kept apart by the database, so only the owner is let in.
+ */
+export type Access = { ownerUserId: string | undefined; isolated: boolean };
+
+// Paths that still hold single-owner data (no user_id yet): the owner's Google calendar link and the Level module.
+const ownerOnlyPaths = ['/level', '/calendar-sync'];
+
+/** True when the running request is the owner's (or when no access rule is set, as in tests and local runs). */
+export function currentIsOwner(): boolean {
+  return current.getStore()?.owner ?? true;
+}
+
+/** Whether the connection's role is subject to row-level security: not a superuser and without BYPASSRLS. */
+export async function dbIsolated(pool: Pick<Pool, 'query'>): Promise<boolean> {
+  const { rows } = await pool.query<{ isolated: boolean }>(
+    'SELECT NOT (rolsuper OR rolbypassrls) AS isolated FROM pg_roles WHERE rolname = current_user',
+  );
+  return rows[0]?.isolated === true;
+}
+
+/** Reads the access rule at startup. Refuses to start when nothing keeps users apart and the owner is unknown. */
+export async function accessFromEnv(
+  pool: Pick<Pool, 'query'>,
+  env: Record<string, string | undefined> = process.env,
+): Promise<Access> {
+  const isolated = await dbIsolated(pool);
+  const ownerUserId = env['OWNER_USER_ID'] || undefined;
+  if (!isolated && !ownerUserId) {
+    throw new Error(
+      'OWNER_USER_ID is required: the database role skips row-level security, so only the owner may use the API',
+    );
+  }
+  return { ownerUserId, isolated };
+}
 
 /** The signed-in user of the running request, or undefined outside a request. */
 export function currentUserId(): string | undefined {
@@ -36,7 +74,7 @@ function userIdOf(req: Request): string | undefined {
  * Keeps the user for the rest of the request. A request with no user is refused (the sign-in middleware already did
  * that; this is the second guard). Register it only when the sign-in is on, right after it.
  */
-export function userScope(): RequestHandler {
+export function userScope(access?: Access): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const userId = userIdOf(req);
     // The one route the sign-in lets through with no session (the health check): it touches no user data.
@@ -48,7 +86,16 @@ export function userScope(): RequestHandler {
       res.status(401).json({ error: 'Sign in required' });
       return;
     }
-    current.run({ userId }, next);
+    const owner = access === undefined || userId === access.ownerUserId;
+    if (
+      access &&
+      !owner &&
+      (!access.isolated || ownerOnlyPaths.some((path) => req.path.startsWith(path)))
+    ) {
+      res.status(403).json({ error: 'This account has no access to this yet' });
+      return;
+    }
+    current.run({ userId, owner }, next);
   };
 }
 

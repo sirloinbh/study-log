@@ -100,7 +100,7 @@ export function solvedAcRoutes(
            SELECT 'baekjoon', k, t, 'https://www.acmicpc.net/problem/' || k, l,
              COALESCE(string_to_array(NULLIF(g, ''), ','), '{}')
            FROM unnest($1::text[], $2::text[], $3::int[], $4::text[]) AS p(k, t, l, g)
-           ON CONFLICT (site, problem_key) DO NOTHING`,
+           ON CONFLICT (user_id, site, problem_key) DO NOTHING`,
           [
             part.map((item) => String(item.id)),
             part.map((item) => item.title),
