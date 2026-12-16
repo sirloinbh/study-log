@@ -63,19 +63,13 @@ import {
 } from './textbook-link.js';
 import { textbookRoutes } from './textbooks.js';
 import { claudeTranslator, type Translator } from './translation.js';
-import { type Access, currentIsOwner, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
 
 // BIGINT ids come back as JS numbers; a value a number cannot hold exactly throws (ADR-0025).
 setInt8Parser(types);
-
-// The Google calendar link is the owner's alone until it has a user_id (#577): other users never trigger its sync.
-const ownerOnly =
-  (handler: express.RequestHandler): express.RequestHandler =>
-  (req, res, next) =>
-    currentIsOwner() ? handler(req, res, next) : next();
 
 export function createApp(
   basePool: Pool,
@@ -165,7 +159,7 @@ export function createApp(
       '/api/exercises',
       '/api/exercise-attempts',
     ],
-    ownerOnly(calendarSyncHook(pool, calendarRunner)),
+    calendarSyncHook(pool, calendarRunner),
   );
   app.use(
     '/api/calendar-sync',

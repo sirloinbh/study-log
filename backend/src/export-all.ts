@@ -81,8 +81,6 @@ const ownerOnlyExportTables = new Set<string>([
   'plan_revisions',
   'sub_goals',
   'goal_links',
-  'calendar_events',
-  'reminder_sends',
 ]);
 
 const batchSize = 500;

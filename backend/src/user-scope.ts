@@ -19,8 +19,8 @@ const current = new AsyncLocalStorage<{ userId: string; owner: boolean }>();
  */
 export type Access = { ownerUserId: string | undefined; isolated: boolean };
 
-// Paths that still hold single-owner data (no user_id yet): the owner's Google calendar link and the Level module.
-const ownerOnlyPaths = ['/level', '/calendar-sync'];
+// Paths that still hold single-owner data (no user_id yet): the Level module (a central module with its own tables).
+const ownerOnlyPaths = ['/level'];
 
 /** True when the running request is the owner's (or when no access rule is set, as in tests and local runs). */
 export function currentIsOwner(): boolean {
