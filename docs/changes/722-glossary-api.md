@@ -17,8 +17,8 @@ The glossary page (#723) needs a backend to record terms and textbook notes, sea
 
 ## Verification
 
-| Command | Environment | Result |
-| --- | --- | --- |
+| Command         | Environment                                         | Result                                                 |
+| --------------- | --------------------------------------------------- | ------------------------------------------------------ |
 | `npm run check` | local Docker PostgreSQL 17, `TEST_DATABASE_URL` set | exit 0; backend tests 508, pass 508, fail 0, skipped 0 |
 
 Notes for a local run: the lane test DB role needs BYPASSRLS and CREATEROLE like CI's superuser, and a stale DB needs `PGOPTIONS="-c app.owner_id=local"` when migrating (migration 049).
