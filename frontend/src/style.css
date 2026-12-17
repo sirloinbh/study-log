@@ -731,3 +731,23 @@ mark {
 .undo-toast-hint {
   @apply ml-auto text-body-sm text-muted-foreground;
 }
+/* The glossary page (#723). */
+.glossary {
+  display: grid;
+  gap: 1rem;
+}
+.glossary-form,
+.glossary-filters {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+.glossary-entries {
+  display: grid;
+  gap: 0.75rem;
+}
+.glossary-related ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

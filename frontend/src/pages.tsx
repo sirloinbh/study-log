@@ -11,6 +11,7 @@ export const Textbooks = lazyPage(() => import('./textbooks').then((m) => m.Text
 export const CodingProblems = lazyPage(() =>
   import('./coding-problems').then((m) => m.CodingProblems),
 );
+export const Glossary = lazyPage(() => import('./glossary-page').then((m) => m.Glossary));
 export const Dashboard = lazyPage(() => import('./dashboard').then((m) => m.Dashboard));
 export const Retrospectives = lazyPage(() =>
   import('./retrospectives').then((m) => m.Retrospectives),
@@ -24,6 +25,7 @@ const all = [
   Schedules,
   Reviews,
   Textbooks,
+  Glossary,
   CodingProblems,
   Dashboard,
   Retrospectives,

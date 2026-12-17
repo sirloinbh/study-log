@@ -1,4 +1,5 @@
 import {
+  BookA,
   BookOpen,
   CalendarCheck,
   Code,
@@ -13,6 +14,7 @@ import { CalendarIcon, DashboardIcon, DayLogIcon, SettingsIcon } from './lib/ico
 import {
   CodingProblems,
   Dashboard,
+  Glossary,
   LevelPage,
   Retrospectives,
   Reviews,
@@ -30,6 +32,7 @@ export const pages = {
   schedules: '/schedules',
   reviews: '/reviews',
   textbooks: '/textbooks',
+  glossary: '/glossary',
   coding: '/coding',
   retrospectives: '/retrospectives',
   dashboard: '/dashboard',
@@ -72,6 +75,12 @@ export const routes: AppRoute[] = [
   },
   { path: pages.reviews, title: 'Reviews', icon: CalendarCheck, element: () => <Reviews /> },
   { path: pages.textbooks, title: 'Textbooks', icon: BookOpen, element: () => <Textbooks /> },
+  {
+    path: pages.glossary,
+    title: 'Glossary',
+    icon: BookA,
+    element: (today) => <Glossary today={today} />,
+  },
   {
     path: pages.coding,
     title: 'Algorithms',
