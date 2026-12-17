@@ -18,4 +18,7 @@ Descriptions are Markdown shown by the shared safe `Markdown` component; fenced 
 
 ## Verification
 
-See the PR (full `npm run check`, then a real-browser check at 390x844 and 1440x900 after #722 is merged).
+- Real API (#722, merged): the page and the API match the contract; no difference to note.
+- Browser check on the local API, at 390x844 and 1440x900: add a term with a code box, the list, the tabs, the filters and the menu item show, and the page does not scroll sideways. `e2e/glossary.spec.ts` (add, search, relate, delete) passes on the desktop project.
+- Two bugs found and fixed by the browser check: the related picker's options were not refreshed after an add (wrong query key), and the From and To date filters had no visible label.
+- `npm run check`: see the PR.

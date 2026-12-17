@@ -162,3 +162,14 @@ test('a server error is shown and the form keeps its text', async () => {
   );
   expect(screen.getByLabelText<HTMLInputElement>('Title').value).toBe('X');
 });
+
+test('the related picker reloads its options after an entry is added', async () => {
+  const api = serve();
+  await open();
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Semaphore' } });
+  fireEvent.submit(form());
+  await screen.findByText('Added');
+  await waitFor(() =>
+    expect(api.requests.filter((r) => r.path === '/api/glossary/options').length).toBe(2),
+  );
+});

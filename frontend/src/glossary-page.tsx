@@ -63,7 +63,7 @@ export function Glossary({ today }: { today: string }) {
     path,
   );
   const optionsQuery = useApiQuery<{ options: GlossaryOption[] }>(
-    apiKey('/api/glossary/options'),
+    apiKey('/api/glossary', 'options'),
     '/api/glossary/options',
   );
   const booksQuery = useApiQuery<{ textbooks: Textbook[] }>(
@@ -219,20 +219,30 @@ export function Glossary({ today }: { today: string }) {
               </NativeSelect>
             </label>
           )}
-          <DateField
-            label="From"
-            today={today}
-            value={from}
-            onValueChange={setFrom}
-            max={to || undefined}
-          />
-          <DateField
-            label="To"
-            today={today}
-            value={to}
-            onValueChange={setTo}
-            min={from || undefined}
-          />
+          <div>
+            <span className="status" aria-hidden>
+              From
+            </span>
+            <DateField
+              label="From"
+              today={today}
+              value={from}
+              onValueChange={setFrom}
+              max={to || undefined}
+            />
+          </div>
+          <div>
+            <span className="status" aria-hidden>
+              To
+            </span>
+            <DateField
+              label="To"
+              today={today}
+              value={to}
+              onValueChange={setTo}
+              min={from || undefined}
+            />
+          </div>
           <label>
             Sort
             <NativeSelect
