@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **2026-12-06 (Asia/Seoul)**.
+Last updated: **2026-12-17 (Asia/Seoul)**.
 
 ## What to do next
 
@@ -16,6 +16,8 @@ The agent proceeds in this order.
 5. The 2026-12-01 three-lane run ([daily note](../daily/2026-12-01.md)) merged #546, #547 and #553 with their issues: the study log pickers, the AI assistant tools (study log memo, exercise attempt note, algorithm problem memo), key sentences in the study log form, and the Algorithms page redesign (difficulty tables, problem memo, code, curriculum import; migrations 044 to 047). Merges to `main` deploy through `deploy/autodeploy.sh`, which runs the migrations. The last deployment was `6c24601` (success, health 200).
 6. The 2026-12-05 four-lane run ([daily note](../daily/2026-12-05.md)) merged about 25 PRs (#635 to #678): the Dashboard on the shared KPI cards and charts with a study streak and goal badge, the phone bottom tab bar and More sheet, the study log form with date chips, a sticky save bar and unsaved-text guards, the Reviews page grouped by due date with Undo, History search with marked matches and recent searches, the coding problem table with sort, filter chips and a detail drawer, and `response:` schemas with `expectResponse` checks for the API routes. Missing design-system patterns are local files in `frontend/src/ui-local/` (the list is in the daily note). The last deployed commit was `3ef7079`; newer merges were still deploying. #573 is closed.
 7. Open issues: #585 (strict TypeScript flags, paused; the backend PR #641 was closed), #577 (per-user data, waits for project-standards#1319 and #1350), #686 (work around the solved.ac block), #687 (the AI assistant finds algorithm problems by number), #688 (this docs update), and the epics #685 (2026-12-06 live-site check), #586 and #578. #636 was closed by PR #683. The user steps checked on 2026-12-06 are in [the daily note](../daily/2026-12-06.md). Register new requirements as issues.
+
+8. The 2026-12-17 two-lane run ([daily note](../daily/2026-12-17.md)) built the Glossary (epic #721, #722 and #723, PRs #725 and #724): terms and textbook notes with search, filters and related links, on the new `/glossary` page. Migration 051 adds its tables. The last deployed commit was `4cce0fb` (success, health 200). No other issue is open from this run. Try the Glossary page on the live site.
 
 ## What the user does by hand
 
