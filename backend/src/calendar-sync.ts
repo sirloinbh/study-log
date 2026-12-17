@@ -18,6 +18,7 @@ import {
 } from './google-calendar.js';
 import { inTransaction } from './sql.js';
 import { HttpError } from './standard/http.js';
+import { currentUserId, runAsUser } from './user-scope.js';
 
 // One-way sync of schedule items and review due dates to a "Study log" Google calendar (#366).
 // Nothing is read back from Google. Rather than hooking every place that changes an item or a
@@ -161,7 +162,7 @@ export async function syncNow(
       pool.query(
         `INSERT INTO calendar_events (source, source_id, event_id, event_date, summary)
          VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (source, source_id) DO UPDATE
+         ON CONFLICT (user_id, source, source_id) DO UPDATE
            SET event_id = $3, event_date = $4, summary = $5`,
         [item.source, item.sourceId, eventId, item.date, item.summary],
       );
@@ -206,23 +207,37 @@ export function syncRunner(
   today: () => string,
   delayMs = 1500,
 ) {
-  let chain: Promise<unknown> = Promise.resolve();
-  let pending = 0;
-  let timer: NodeJS.Timeout | undefined;
-  // Runs after the syncs already queued; resolves with this run's result or rejects with its error.
+  // One queue and one debounce timer per user: a sync is that user's, and two users never share a wait.
+  type UserQueue = { chain: Promise<unknown>; pending: number; timer?: NodeJS.Timeout | undefined };
+  const queues = new Map<string, UserQueue>();
+  const queueOf = (userId: string) => {
+    let queue = queues.get(userId);
+    if (!queue) queues.set(userId, (queue = { chain: Promise.resolve(), pending: 0 }));
+    return queue;
+  };
+  // Runs `work` as the user who asked (a request's user, or none in a local run), whenever it runs.
+  const asCaller = <T>(userId: string | undefined, work: () => Promise<T>) =>
+    userId === undefined ? work() : runAsUser(userId, work);
+  // Runs after the syncs already queued for this user; resolves with this run's result or rejects with its error.
   const now = () => {
-    pending++;
-    const run = chain.then(() => syncNow(pool, client, settings(), today()));
-    chain = run.catch(() => undefined).finally(() => pending--);
+    const userId = currentUserId();
+    const queue = queueOf(userId ?? '');
+    queue.pending++;
+    const run = queue.chain.then(() =>
+      asCaller(userId, () => syncNow(pool, client, settings(), today())),
+    );
+    queue.chain = run.catch(() => undefined).finally(() => queue.pending--);
     return run;
   };
   return {
     now,
     trigger() {
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        now().catch((error: unknown) =>
+      const userId = currentUserId();
+      const queue = queueOf(userId ?? '');
+      if (queue.timer) return;
+      queue.timer = setTimeout(() => {
+        queue.timer = undefined;
+        asCaller(userId, now).catch((error: unknown) =>
           // Already recorded for the settings page; the log gets the reason, never a token.
           console.error(
             JSON.stringify({
@@ -232,11 +247,12 @@ export function syncRunner(
           ),
         );
       }, delayMs);
-      timer.unref();
+      queue.timer.unref();
     },
     // For tests: resolves when no sync is waiting or running.
     async idle() {
-      while (timer || pending > 0) await new Promise((resolve) => setTimeout(resolve, 5));
+      while ([...queues.values()].some((queue) => queue.timer || queue.pending > 0))
+        await new Promise((resolve) => setTimeout(resolve, 5));
     },
   };
 }
@@ -249,19 +265,31 @@ export function calendarSyncHook(
   pool: Pool,
   runner: ReturnType<typeof syncRunner>,
 ): RequestHandler {
-  let lastRead = 0;
+  const lastRead = new Map<string, number>();
   return (req: Request, res: Response, next: NextFunction) => {
-    res.on('finish', () => {
+    // The user is taken now: when the response finishes, the request's context may be gone.
+    const userId = currentUserId();
+    const afterResponse = () => {
       if (res.statusCode >= 400) return;
+      const who = userId ?? '';
       if (req.method === 'GET') {
-        if (!req.baseUrl.startsWith('/api/schedules') || Date.now() - lastRead < quietMs) return;
-        lastRead = Date.now();
+        if (
+          !req.baseUrl.startsWith('/api/schedules') ||
+          Date.now() - (lastRead.get(who) ?? 0) < quietMs
+        )
+          return;
+        lastRead.set(who, Date.now());
       }
       Promise.resolve()
         .then(() => pool.query('SELECT 1 FROM calendar_connection WHERE id = 1'))
         .then(({ rowCount }) => rowCount && runner.trigger())
         .catch(() => undefined);
-    });
+    };
+    res.on('finish', () =>
+      userId === undefined
+        ? afterResponse()
+        : void runAsUser(userId, () => Promise.resolve(afterResponse())),
+    );
     next();
   };
 }
@@ -337,7 +365,7 @@ export function calendarSyncRoutes(
         await db.query(
           `INSERT INTO calendar_connection (id, refresh_token_enc, calendar_id)
            VALUES (1, $1, $2)
-           ON CONFLICT (id) DO UPDATE SET refresh_token_enc = $1, calendar_id = $2,
+           ON CONFLICT (user_id) DO UPDATE SET refresh_token_enc = $1, calendar_id = $2,
              connected_at = now(), last_synced_at = NULL, last_error = NULL`,
           [encryptToken(refresh, tokenKey), calendarId],
         );
