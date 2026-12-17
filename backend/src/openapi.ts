@@ -59,6 +59,12 @@ import {
 } from './exercises/index.js';
 import { exportQuery } from './export.js';
 import { exportFileSchema } from './export-all.js';
+import { glossaryInput, glossaryListQuery } from './glossary.js';
+import {
+  glossaryEntryResponse,
+  glossaryListResponse,
+  glossaryOptionsResponse,
+} from './glossary-responses.js';
 import {
   finishedContentsResponse,
   finishedDaysResponse,
@@ -511,6 +517,39 @@ export const operations: Record<string, Operation> = {
     body: ['ScheduleItemMove', moveInput],
     response: ['ScheduleDetail', scheduleDetailResponse],
     status: [200, 400, 404, 409],
+  },
+
+  'GET /api/glossary': {
+    summary: 'Search glossary terms and textbook notes (every word of q, filters, sort)',
+    query: glossaryListQuery,
+    response: ['GlossaryList', glossaryListResponse],
+    status: [200, 400],
+  },
+  'GET /api/glossary/options': {
+    summary: 'List every glossary entry by title, for picking related entries',
+    response: ['GlossaryOptions', glossaryOptionsResponse],
+    status: [200],
+  },
+  'GET /api/glossary/:id': {
+    summary: 'Get one glossary entry with its related entries',
+    response: ['GlossaryItem', glossaryEntryResponse],
+    status: [200, 400, 404],
+  },
+  'POST /api/glossary': {
+    summary: 'Add a glossary term or textbook note',
+    body: ['GlossaryEntry', glossaryInput],
+    response: ['GlossaryItem', glossaryEntryResponse],
+    status: [201, 400],
+  },
+  'PUT /api/glossary/:id': {
+    summary: 'Replace a glossary entry and its related entries',
+    body: ['GlossaryEntry', glossaryInput],
+    response: ['GlossaryItem', glossaryEntryResponse],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/glossary/:id': {
+    summary: 'Delete a glossary entry (its links go, related entries stay)',
+    status: [204, 400, 404],
   },
 
   'GET /api/textbooks': {

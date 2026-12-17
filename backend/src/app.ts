@@ -31,6 +31,7 @@ import {
 import { exportRoutes } from './export.js';
 import { claudeExtractor, type Extractor } from './extraction.js';
 import { type FileStorage, s3Storage } from './file-storage.js';
+import { glossaryRoutes } from './glossary.js';
 import { type GoogleCalendarClient, googleCalendarClient } from './google-calendar.js';
 import { dataPortalHolidays, type HolidayFetcher } from './holidays.js';
 import {
@@ -238,6 +239,7 @@ export function createApp(
     ),
   );
   app.use('/api/textbooks', textbookRoutes(pool, fileStorage));
+  app.use('/api/glossary', glossaryRoutes(pool, today));
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'study-log',
@@ -262,6 +264,7 @@ export function createApp(
       ['retrospectives', 'updated_at'],
       ['reviews', 'updated_at'],
       ['schedules', 'updated_at'],
+      ['glossary_entries', 'updated_at'],
     ],
     serviceToken: options.meSummaryToken,
   });

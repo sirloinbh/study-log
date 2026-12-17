@@ -24,7 +24,7 @@ The Zod schema `exportFileSchema` (same file) is the machine-readable check: ver
 
 ## Tables
 
-Exported (version 1): `app_settings`, `textbooks`, `textbook_contents`, `study_logs`, `study_log_contents`, `exercises`, `exercise_answers`, `exercise_translations`, `exercise_files`, `exercise_attempts`, `exercise_attempt_feedback`, `exercise_reviews`, `retrospectives`, `reviews`, `schedules`, `schedule_items`, `schedule_item_contents`, `coding_problems`, `coding_attempts`, `coding_goal_lists`, `coding_goal_items`, `coding_topic_notes`, `goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals`, `goal_links`, `calendar_events`, `reminder_sends`, `audit_log`.
+Exported (version 1): `app_settings`, `textbooks`, `textbook_contents`, `study_logs`, `study_log_contents`, `exercises`, `exercise_answers`, `exercise_translations`, `exercise_files`, `exercise_attempts`, `exercise_attempt_feedback`, `exercise_reviews`, `retrospectives`, `reviews`, `schedules`, `schedule_items`, `schedule_item_contents`, `coding_problems`, `coding_attempts`, `coding_goal_lists`, `coding_goal_items`, `coding_topic_notes`, `goal_settings`, `goal_metrics`, `level_plans`, `level_results`, `plan_revisions`, `sub_goals`, `goal_links`, `calendar_events`, `reminder_sends`, `glossary_entries`, `glossary_links`, `audit_log`.
 
 Left out on purpose (`notExportedTables`):
 
