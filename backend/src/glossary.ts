@@ -154,8 +154,7 @@ type Db = Pick<PoolClient, 'query'>;
 
 const readEntry = async (db: Db, id: number) =>
   (await db.query(`SELECT ${columns} FROM ${from} WHERE e.id = $1`, [id])).rows[0] as
-    | Record<string, unknown>
-    | undefined;
+    Record<string, unknown> | undefined;
 
 // The textbook and the related entries must be the user's own (row-level security hides the others, but a foreign
 // key does not), and they are locked so they cannot be deleted before the save commits.

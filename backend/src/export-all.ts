@@ -44,6 +44,8 @@ export const exportedTables = [
   'goal_links',
   'calendar_events',
   'reminder_sends',
+  'glossary_entries',
+  'glossary_links',
   'audit_log',
 ] as const;
 

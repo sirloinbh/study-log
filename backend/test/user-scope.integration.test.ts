@@ -83,6 +83,37 @@ test(
         const aTables = (exportA.data['tables'] ?? {}) as Record<string, unknown[]>;
         assert.equal(aTables['textbooks']?.length, 1);
 
+        // #722: glossary entries and links are per user too.
+        const entry = await call('/api/glossary', {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { kind: 'term', title: 'A term' },
+        });
+        assert.equal(entry.status, 201);
+        const entryId = (entry.data['entry'] as { id: number }).id;
+        const glossaryB = await call('/api/glossary', { headers: as('user-b') });
+        assert.deepEqual(glossaryB.data['entries'], [], 'user B sees none of user A’s entries');
+        assert.equal(
+          (await call(`/api/glossary/${entryId}`, { headers: as('user-b') })).status,
+          404,
+        );
+        const linkB = await call('/api/glossary', {
+          method: 'POST',
+          headers: as('user-b'),
+          body: { kind: 'term', title: 'B term', relatedIds: [entryId] },
+        });
+        assert.equal(linkB.status, 400, 'user B cannot link to user A’s entry');
+        const optionsB = await call('/api/glossary/options', { headers: as('user-b') });
+        assert.deepEqual(optionsB.data['options'], []);
+        const deleteB = await call(`/api/glossary/${entryId}`, {
+          method: 'DELETE',
+          headers: as('user-b'),
+        });
+        assert.equal(deleteB.status, 404);
+        const exportGlossary = await call('/api/export/all.json', { headers: as('user-b') });
+        const bTables = (exportGlossary.data['tables'] ?? {}) as Record<string, unknown[]>;
+        assert.deepEqual(bTables['glossary_entries'], []);
+
         const level = await call('/api/level', { headers: as('user-b') });
         assert.equal(level.status, 403, 'the single-owner Level module is closed to other users');
       },
