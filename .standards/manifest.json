@@ -1,5 +1,5 @@
 {
-  "centralSha": "d68020020ac79b2f6f018f971a2ceaa740d2efcd",
+  "centralSha": "78fd5c894ee021c2d51afe2dde1b8dd23286202a",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -378,6 +378,11 @@
       "mode": "full",
       "sha256": "e9263c5d581e3ce0c2bb68d0efac6a369b34520f1425f60521902dc1cd9b27cd",
       "source": "templates/user-data/backend/src/standard/user-data.ts"
+    },
+    "backend/src/standard/user-settings.ts": {
+      "mode": "full",
+      "sha256": "a9a2bbcc02cb87b8958dada5cdde29e3585ac522ae1949a4cd7abb7a1d1d471b",
+      "source": "templates/user-settings/backend/src/standard/user-settings.ts"
     },
     "backend/test/standard-api.test.ts": {
       "mode": "full",
@@ -2342,6 +2347,11 @@
       "mode": "full",
       "sha256": "4758a460316072c88f1533809529f70ec35ec2a1ea0abf0bdfdc6ed25fd224c4",
       "source": "design-system/delivery/ui/frontend/src/lib/use-url-param.ts"
+    },
+    "frontend/src/lib/user-settings.ts": {
+      "mode": "full",
+      "sha256": "480fad604b8d96f54c18f66daa05e36b17f61404bf6b4a6176c72e49bf531c51",
+      "source": "templates/user-settings/frontend/src/lib/user-settings.ts"
     },
     "frontend/src/lib/utils.test.ts": {
       "mode": "full",
