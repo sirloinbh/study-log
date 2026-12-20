@@ -60,6 +60,10 @@ function toHandler(source: Handler | Routes): Handler {
 }
 
 const backgroundAnswers: Record<string, Answer> = {
+  // #1327: the first-run guide asks once at start; a user who has saved their settings goes straight to the app.
+  '/api/settings': {
+    body: { settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' }, saved: true },
+  },
   // The algorithm goals on the Algorithms page (#426): none.
   '/api/coding/goals/today': { body: { date: '', lists: [] } },
   '/api/stats/goal': {

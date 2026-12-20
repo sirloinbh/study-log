@@ -110,7 +110,11 @@ export function StudyHistory({
         {logs === undefined ? (
           !loadError && <LoadingRegion label="Loading the recent logs" />
         ) : logs.length === 0 ? (
-          <EmptyState title="No study logs yet" headingLevel="h3" />
+          <EmptyState
+            title="No study logs yet"
+            description="Log your first study session on the Log page and it shows up here."
+            headingLevel="h3"
+          />
         ) : (
           <ul className="log-list">
             {logs.map((log) => (
