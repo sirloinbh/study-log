@@ -17,10 +17,12 @@ const answer = (saved: boolean, status = 200) =>
     { status },
   );
 
-test('a user with saved settings goes straight to the app', async () => {
+test('a user with saved settings keeps the app, with no guide', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(true)));
   render(<FirstRunGuide>the app</FirstRunGuide>);
-  expect(await screen.findByText('the app')).toBeInTheDocument();
+  expect(screen.getByText('the app')).toBeInTheDocument();
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.getByText('the app')).toBeInTheDocument();
 });
 
 test('a user with nothing saved sees the guide, then the form, and saving opens the app', async () => {

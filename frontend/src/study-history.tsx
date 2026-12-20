@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 
 import { Calendar } from './calendar';
 import { LoadingRegion } from './components/load-state/load-state';
-import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import type { RequestError } from './lib/api';
@@ -114,13 +112,8 @@ export function StudyHistory({
         ) : logs.length === 0 ? (
           <EmptyState
             title="No study logs yet"
-            description="Log your first study session and it shows up here."
+            description="Log your first study session on the Log page and it shows up here."
             headingLevel="h3"
-            action={
-              <Button asChild variant="outline">
-                <Link to="/">Log a session</Link>
-              </Button>
-            }
           />
         ) : (
           <ul className="log-list">

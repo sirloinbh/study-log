@@ -45,8 +45,9 @@ export function FirstRunGuide({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (step === 'done') return children;
-  if (step === 'checking') return null;
+  // While the first answer is on its way the app shows as usual: most people have saved their settings, so they
+  // never see a blank screen, and a new person sees the guide as soon as the server says `saved: false`.
+  if (step === 'done' || step === 'checking') return children;
   if (step === 'welcome') {
     return (
       <WelcomeScreen
