@@ -51,6 +51,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import { statsRoutes } from './stats.js';
 import { studyGoalRoutes } from './study-goal.js';
 import { studyLogRoutes } from './study-logs.js';
@@ -240,6 +241,10 @@ export function createApp(
   );
   app.use('/api/textbooks', textbookRoutes(pool, fileStorage));
   app.use('/api/glossary', glossaryRoutes(pool, today));
+  // #1327: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   // #711: shared-ai calls the AI tools here with a signed token. Outside /api, so the proxy never reaches it.
   registerToolRoutes(app, {
     app: 'study-log',

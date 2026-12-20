@@ -8,6 +8,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { Toaster } from './components/ui/sonner';
 import { useServiceDate } from './date';
+import { FirstRunGuide } from './first-run-guide';
 import { type Health, healthText, useHealth } from './health';
 import { createQueryClient } from './lib/query';
 import { MobileNav } from './mobile-nav';
@@ -72,55 +73,57 @@ function AppBody() {
   return (
     <BrowserRouter>
       <SignInGate>
-        <AppShell
-          appName="Study Log"
-          navigation="bottom-tabs"
-          nav={nav}
-          searchContent={searchContent}
-          searchHighlight
-          searchRecentKey="study-log:search"
-          actions={
-            <>
-              {/* On the phone the Reviews tab carries the count (#587). */}
-              <span className="hidden md:contents">
-                <ReviewBadge to={pages.reviews} day={today} />
-              </span>
-              <AccountActions />
-            </>
-          }
-        >
-          <Routes>
-            {routes.map(({ path, title, element, ownHeader }) => (
+        <FirstRunGuide>
+          <AppShell
+            appName="Study Log"
+            navigation="bottom-tabs"
+            nav={nav}
+            searchContent={searchContent}
+            searchHighlight
+            searchRecentKey="study-log:search"
+            actions={
+              <>
+                {/* On the phone the Reviews tab carries the count (#587). */}
+                <span className="hidden md:contents">
+                  <ReviewBadge to={pages.reviews} day={today} />
+                </span>
+                <AccountActions />
+              </>
+            }
+          >
+            <Routes>
+              {routes.map(({ path, title, element, ownHeader }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    ownHeader ? (
+                      element(today)
+                    ) : (
+                      <Page title={title} health={health} today={today}>
+                        {element}
+                      </Page>
+                    )
+                  }
+                />
+              ))}
+              {/* The Week and 12 weeks pages became views of the Dashboard (#504). */}
               <Route
-                key={path}
-                path={path}
-                element={
-                  ownHeader ? (
-                    element(today)
-                  ) : (
-                    <Page title={title} health={health} today={today}>
-                      {element}
-                    </Page>
-                  )
-                }
+                path="/week"
+                element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
               />
-            ))}
-            {/* The Week and 12 weeks pages became views of the Dashboard (#504). */}
-            <Route
-              path="/week"
-              element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
-            />
-            <Route
-              path="/twelve-weeks"
-              element={<Navigate to={`${pages.dashboard}?view=twelve-weeks`} replace />}
-            />
-            {/* The old address of the dashboard keeps working. */}
-            <Route path="/stats" element={<Navigate to={pages.dashboard} replace />} />
-            <Route path="*" element={<Navigate to={pages.logs} replace />} />
-          </Routes>
-        </AppShell>
-        <MobileNav day={today} />
-        <Toaster />
+              <Route
+                path="/twelve-weeks"
+                element={<Navigate to={`${pages.dashboard}?view=twelve-weeks`} replace />}
+              />
+              {/* The old address of the dashboard keeps working. */}
+              <Route path="/stats" element={<Navigate to={pages.dashboard} replace />} />
+              <Route path="*" element={<Navigate to={pages.logs} replace />} />
+            </Routes>
+          </AppShell>
+          <MobileNav day={today} />
+          <Toaster />
+        </FirstRunGuide>
       </SignInGate>
     </BrowserRouter>
   );

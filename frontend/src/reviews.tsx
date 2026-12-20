@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
+import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
 import { ExerciseReviewList } from './exercise-review-list';
 import type { RequestError } from './lib/api';
@@ -377,7 +378,7 @@ export function Reviews({ undoMs = defaultUndoMs }: { undoMs?: number } = {}) {
         {shown === undefined ? (
           !error && <LoadingRegion label="Loading the reviews" />
         ) : shown.reviews.length === 0 && !shown.exerciseReviews?.length ? (
-          <p className="status">{empty}</p>
+          <EmptyState title={empty} headingLevel="h3" />
         ) : shown.reviews.length === 0 ? null : (
           <GroupedList
             groups={groupReviews(shown.reviews, shown.today)}

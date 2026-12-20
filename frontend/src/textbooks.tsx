@@ -312,7 +312,11 @@ export function Textbooks() {
           {books === undefined ? (
             !loadError && <LoadingRegion label="Loading the textbooks" />
           ) : books.length === 0 ? (
-            <EmptyState title="No textbooks registered yet" headingLevel="h3" />
+            <EmptyState
+              title="No textbooks registered yet"
+              description="Add your first textbook with the form above, then log what you study from it."
+              headingLevel="h3"
+            />
           ) : (
             <ul className="log-list">
               {books.map((book) => (

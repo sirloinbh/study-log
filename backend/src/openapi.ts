@@ -138,6 +138,14 @@ const idempotencyKey = {
 
 // Every registered route must appear here exactly once (checked when building).
 // Every route that reads an id, a body or a query also answers 400 when validation fails.
+// #1327: per-user settings (backend/src/standard/user-settings.ts).
+const settingsInput = z.object({
+  timeZone: z.string(),
+  weightUnit: z.enum(['kg', 'lb']),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+const settingsResponse = z.object({ settings: settingsInput, saved: z.boolean() });
+
 export const operations: Record<string, Operation> = {
   'GET /api/health': {
     summary: 'Check the server and database connection',
@@ -517,6 +525,19 @@ export const operations: Record<string, Operation> = {
     body: ['ScheduleItemMove', moveInput],
     response: ['ScheduleDetail', scheduleDetailResponse],
     status: [200, 400, 404, 409],
+  },
+
+  'GET /api/settings': {
+    summary:
+      "Read the signed-in user's time zone, weight unit and currency (saved: false until they save)",
+    response: ['Settings', settingsResponse],
+    status: [200],
+  },
+  'PUT /api/settings': {
+    summary: "Save the signed-in user's time zone, weight unit and currency",
+    body: ['SettingsInput', settingsInput],
+    response: ['Settings', settingsResponse],
+    status: [200, 400],
   },
 
   'GET /api/glossary': {
