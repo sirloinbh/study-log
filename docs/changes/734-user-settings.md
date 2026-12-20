@@ -1,7 +1,7 @@
 # #1327 Pilot: per-user settings and the first-run guide
 
 - Central issue: https://github.com/sirloinbh/project-standards/issues/1327 (pilot app; other apps follow after their stage-2 per-user PR)
-- Branch: `feat/1327-user-settings`
+- Branch: `feat/734-user-settings`
 
 ## Changes
 
