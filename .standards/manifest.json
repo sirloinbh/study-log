@@ -1,5 +1,5 @@
 {
-  "centralSha": "78fd5c894ee021c2d51afe2dde1b8dd23286202a",
+  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -441,12 +441,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "148703f70538fded7b11611a87af86d1b53353f656d4be4936c1fed1fcde25b0",
+      "sha256": "461f567d7297a0abf83fff2b4a04c7302bc6e055708a7fbaa3b5fa86201f31d5",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "d7dd30077d647a948f8df9d53ace1736ac983ca4180d6cb2722aa301f20332ca",
+      "sha256": "bb5275717539f3fc3b3eff7f10bcb3a08a84931b5983f254bc7f8ad0a7c08cc0",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
@@ -640,12 +640,12 @@
     },
     "frontend/src/components/account-menu/account-menu.test.tsx": {
       "mode": "full",
-      "sha256": "2fb4c4c5ee67891e9e562e5c37c1407cef39fec638cd969032e062f4a0d6db17",
+      "sha256": "019c1d75389744f5ad7960c8f0bc00874e1b7593c6f09b8fdfe0241379f2a6cb",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.test.tsx"
     },
     "frontend/src/components/account-menu/account-menu.tsx": {
       "mode": "full",
-      "sha256": "e3facf2c5b5307448978199c46853e327ba9ab6a8789416a031cc725aa0ad4c8",
+      "sha256": "3b68775549f12be9caca3a134ab809a99afea800227b5f75ecf65c76b4e195da",
       "source": "design-system/delivery/ui/frontend/src/components/account-menu/account-menu.tsx"
     },
     "frontend/src/components/account-menu/initials.ts": {
@@ -1685,12 +1685,12 @@
     },
     "frontend/src/components/touch-actions/swipe-to-delete.tsx": {
       "mode": "full",
-      "sha256": "763242fb6a4a44da65c466a2a7951ca987d7d9eeaba6b5ba48a642ba07727f22",
+      "sha256": "45acd153ad55c14b80d209e894fa9cf396de8aee1edb2861b5445cc388b0ad35",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/swipe-to-delete.tsx"
     },
     "frontend/src/components/touch-actions/touch-actions.test.tsx": {
       "mode": "full",
-      "sha256": "652a595892b7b86390f8f3716ead03a2cd73114714d21755c5e1bd3b6b20d99c",
+      "sha256": "ee8cc357b8933a9240afcbdfefd61dba4bb35b335b5ab213fc6e072a1734d457",
       "source": "design-system/delivery/ui/frontend/src/components/touch-actions/touch-actions.test.tsx"
     },
     "frontend/src/components/touch-actions/use-long-press.ts": {
@@ -2425,7 +2425,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "a363c79cb7d4d42dd8ebd3a7ce706bc30de78fcf5f51f5dcc4c1bfc2cc32f206",
+      "sha256": "6a050e220ee9308c3747365e89c3c580eab2333e7c093da6427a0c0388388ba9",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
