@@ -9,7 +9,12 @@ const date = z.string();
 // A whole percent, or null when there is nothing to measure.
 const percent = z.number().int().nullable();
 
-export const healthResponse = z.object({ ok: z.literal(true), service: z.string(), today: date });
+export const healthResponse = z.object({
+  ok: z.literal(true),
+  service: z.string(),
+  today: date,
+  commit: z.string().nullable(),
+});
 
 // The signed-in user from the session cookie (`@sirloinbh/auth-client`).
 export const meResponse = z.object({

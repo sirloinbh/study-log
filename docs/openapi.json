@@ -11217,12 +11217,19 @@
           },
           "today": {
             "type": "string"
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "ok",
           "service",
-          "today"
+          "today",
+          "commit"
         ],
         "additionalProperties": false
       },
