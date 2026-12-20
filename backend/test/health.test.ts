@@ -17,7 +17,12 @@ test('health reports the service and the injected service date when the DB answe
       const { status, data } = await call('/api/health');
       expectResponse(operations, 'GET /api/health', { status, data });
       assert.equal(status, 200);
-      assert.deepEqual(data, { ok: true, service: 'study-log', today: '2026-10-19' });
+      assert.deepEqual(data, {
+        ok: true,
+        service: 'study-log',
+        today: '2026-10-19',
+        commit: null,
+      });
     },
     { today: () => '2026-10-19' },
   );

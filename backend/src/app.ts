@@ -46,6 +46,7 @@ import { reviewRoutes } from './reviews.js';
 import { dailyCatchUp, scheduleRoutes } from './schedules/index.js';
 import { type SolvedAcClient, solvedAcClient } from './solvedac.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
@@ -171,7 +172,7 @@ export function createApp(
   if (options.scheduleCatchUp !== false) app.use('/api/schedules', dailyCatchUp(pool, today));
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'study-log', today: today() });
+    res.json({ ok: true, service: 'study-log', today: today(), commit: appCommit() });
   });
   // Before the study log routes, where 'calendar' would be read as a log id.
   app.use('/api/study-logs/calendar', calendarRoutes(pool, today));
