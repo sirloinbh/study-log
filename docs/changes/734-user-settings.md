@@ -9,6 +9,7 @@
 - `backend/src/app.ts`: mounts `settingsHandlers(pool)` at `GET` and `PUT /api/settings` (the scoped pool, after the sign-in). `backend/src/openapi.ts` and `docs/openapi.json` describe both.
 - `frontend/src/first-run-guide.tsx`: until `saved` is true, shows the welcome screen, then the settings form with the browser's time zone filled in. "Skip for now" is remembered in this browser. A failed load never blocks the app. Wrapped around the shell in `app.tsx`.
 - Empty states: History gets a description and a "Log a session" action, Textbooks a description pointing at the form, Reviews uses `EmptyState` instead of a bare paragraph.
+- `backend/src/export-all.ts`, `docs/export-format.md`: `user_settings` is in the full export (own row only, by row-level security).
 - Tests: `backend/test/user-settings.integration.test.ts` (defaults, per-user isolation, 400 on a bad value; needs a test DB), `frontend/src/first-run-guide.test.tsx`.
 
 ## Not done

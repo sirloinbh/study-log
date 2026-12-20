@@ -47,6 +47,7 @@ export const exportedTables = [
   'glossary_entries',
   'glossary_links',
   'audit_log',
+  'user_settings',
 ] as const;
 
 // Tables that are left out on purpose, with the reason.
