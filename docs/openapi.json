@@ -10872,6 +10872,16 @@
                   },
                   "additionalProperties": {}
                 }
+              },
+              "user_settings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
               }
             },
             "required": [
@@ -10908,7 +10918,8 @@
               "reminder_sends",
               "glossary_entries",
               "glossary_links",
-              "audit_log"
+              "audit_log",
+              "user_settings"
             ],
             "additionalProperties": false
           }
