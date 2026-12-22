@@ -58,6 +58,7 @@ test(
         tools.map((t) => [t.name, t.annotations.readOnlyHint]),
         [
           ['today_summary', true],
+          ['schedule_items', true],
           ['list_study_logs', true],
           ['find_coding_problems', true],
           ['find_exercise_attempts', true],
