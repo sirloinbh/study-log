@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.check.json"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.132.1",
+    "@anthropic-ai/sdk": "1.18.0",
     "@aws-sdk/client-s3": "3.1161.0",
     "@aws-sdk/client-sesv2": "3.1176.0",
     "@sirloinbh/auth-client": "1.2.0",
