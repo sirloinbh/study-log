@@ -1,5 +1,5 @@
 {
-  "centralSha": "1765c269c0bca49853a0abae2a1427d2cba17da2",
+  "centralSha": "d9b05ba1b515e3e85e04b4ef010042a8eb1c72f4",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -130,7 +130,7 @@
     },
     ".github/dependabot.yml": {
       "mode": "full",
-      "sha256": "2f0727942c37c1e62ac3900734354a479510ea7ef3ca16231aef9b2ab4701c9c",
+      "sha256": "1c5cd595477f7a4d3134fd03b66894f09db160772e75128f75a37a833dc06b2f",
       "source": "templates/app/.github/dependabot.yml"
     },
     ".github/ISSUE_TEMPLATE/task.md": {
@@ -147,6 +147,11 @@
       "mode": "full",
       "sha256": "e0b25fb563bfea6ce5c8249a4344ed42c9757d5b15dd4f3d1bfe4c75ba3da282",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
+    },
+    ".github/workflows/dependabot-auto-merge.yml": {
+      "mode": "full",
+      "sha256": "3fb11b426456003afabb0de73843f9087c4f06f9765b77d268beaaf1c7290e85",
+      "source": "templates/app/.github/workflows/dependabot-auto-merge.yml"
     },
     ".gitignore": {
       "mode": "section",
@@ -170,7 +175,7 @@
     },
     ".prettierignore": {
       "mode": "section",
-      "sha256": "66dcb4525d1413a62e5179b7aac883c0ff2586960c4a70eece2f0d2dd57a82f3",
+      "sha256": "31bd1624c300068711904e19bdc56b897af681443971ace611fd2d60696834ec",
       "source": "templates/app/.prettierignore.tmpl"
     },
     ".standards/blocked-packages.json": {
@@ -496,7 +501,7 @@
     },
     "deploy/remote-deploy.sh": {
       "mode": "full",
-      "sha256": "bdc9402e97baef19e19b5d0d69ec023d290d140f7580cb9061e5e8c96bd6fb71",
+      "sha256": "fe70f4a770d6464c1d3506127ed6610bdac908bffccb57f950c5628871203e77",
       "source": "templates/deploy/deploy/remote-deploy.sh.tmpl"
     },
     "deploy/report.service": {
@@ -526,7 +531,7 @@
     },
     "deploy/ssm-get.sh": {
       "mode": "full",
-      "sha256": "64b269d78de632f8992c86a5b7537da6c6195cb93cf64711c1c0c6157efa6779",
+      "sha256": "73d79a43b53bfa561f4f3b0f35447c681cf02f7d668cc66fa59811c823ad3fd1",
       "source": "templates/deploy/deploy/ssm-get.sh.tmpl"
     },
     "e2e/support/jev.ts": {
@@ -566,7 +571,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "6cf84ebb92f9a26b22cb05e5c07cf33e026cc5d23c3c9f3b58558f9a98055348",
+      "sha256": "525dd72578169b042845c6764963eaa59da6986ab6ab7a9ca56969929dc4c157",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
