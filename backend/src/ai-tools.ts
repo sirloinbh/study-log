@@ -3,6 +3,7 @@
 import { z } from 'zod/v4';
 
 import { calendarDate } from './dates.js';
+import { scheduleItems, scheduleRange } from './schedule-items.js';
 import { HttpError, serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
 import { type Db, listStudyLogs } from './study-logs.js';
@@ -100,6 +101,16 @@ export const tools = [
     run: async ({ date }, { db }: { db: Db }) => ({
       result: await todaySummary(db, date ?? serviceDate()),
     }),
+  }),
+  defineTool({
+    name: 'schedule_items',
+    description:
+      'Planned study between two Asia/Seoul dates (YYYY-MM-DD, at most 62 days), in date order: schedule days and review rounds, done or not. Titles are schedule, textbook and chapter names; no notes.',
+    input: scheduleRange,
+    access: 'read',
+    action: 'read',
+    entity: 'schedule',
+    run: async (range, { db }: { db: Db }) => ({ result: await scheduleItems(db, range) }),
   }),
   defineTool({
     name: 'list_study_logs',
