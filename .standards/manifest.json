@@ -1,5 +1,5 @@
 {
-  "centralSha": "4a522a7cbe7bcc77362a29c43e8fbacb9c188af3",
+  "centralSha": "9d93baf2219f2568ce36f11dc2897a65378524e4",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -466,7 +466,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "18c8b89b36e118488a5736cccb5db8f48debb5106716f822fa763420abcfb3ba",
+      "sha256": "0fc281e5dc488c3333c21b40f50793a74f59ba545d6145f7f63df757f188224d",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
