@@ -6,8 +6,9 @@ import { auditChange } from './audit-log.js';
 import { calendarDate } from './dates.js';
 import { feedbackColumns } from './exercise-feedback-routes.js';
 import { syncExerciseReview } from './exercise-reviews.js';
+import { holdExercise } from './exercises/queries.js';
 import { inTransaction } from './sql.js';
-import { parseId } from './standard/http.js';
+import { HttpError, parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
 
 // Recording how each try at an exercise went (#356): /api/exercises/:id/attempts and
@@ -65,6 +66,7 @@ export function exerciseAttemptRoutes(pool: Pool, today: () => string) {
     const date = input.date ?? today();
     try {
       const attempt = await inTransaction(pool, async (client) => {
+        if (!(await holdExercise(client, id))) throw new HttpError(404, notFound.error);
         const { rows } = await client.query(
           `INSERT INTO exercise_attempts (exercise_id, attempt_date, result, hint_used, note)
            VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}`,

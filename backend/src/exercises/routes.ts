@@ -8,7 +8,7 @@ import { ExtractionError, type Extractor } from '../extraction.js';
 import { countPdfPages } from '../pdf-pages.js';
 import { fingerprintOf, oncePerKey, requestKeyOf } from '../request-keys.js';
 import { inTransaction } from '../sql.js';
-import { parseId, requestIdOf } from '../standard/http.js';
+import { HttpError, parseId, requestIdOf } from '../standard/http.js';
 import {
   chapterExists,
   insertExercise,
@@ -57,6 +57,8 @@ export function contentExerciseRoutes(pool: Pool, extractor: Extractor) {
           key,
           fingerprintOf(req, { textbookId, contentId, exercise }),
           async () => {
+            if (!(await chapterExists(client, textbookId, contentId, 'share')))
+              throw new HttpError(404, contentNotFound.error);
             const saved = await insertExercise(client, textbookId, contentId, exercise);
             await auditChange(req, res, client, 'create', 'exercise', saved.id, {
               textbookId,

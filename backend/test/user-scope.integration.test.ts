@@ -114,6 +114,93 @@ test(
         const bTables = (exportGlossary.data['tables'] ?? {}) as Record<string, unknown[]>;
         assert.deepEqual(bTables['glossary_entries'], []);
 
+        // #762: a foreign key does not see row-level security, so each write checks its parent.
+        const chapters = await call(`/api/textbooks/${id}/contents`, {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { title: 'Chapter' },
+        });
+        assert.equal(chapters.status, 201);
+        const chapterId = (chapters.data['content'] as { id: number }).id;
+        const exercisesPath = `/api/textbooks/${id}/contents/${chapterId}/exercises`;
+        const exercise = await call(exercisesPath, {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { number: '1', body: 'A problem' },
+        });
+        assert.equal(exercise.status, 201);
+        const exerciseId = (exercise.data['exercise'] as { id: number }).id;
+        const log = { studyDate: '2026-01-05', startTime: '09:00', endTime: '10:00' };
+        const logA = await call('/api/study-logs', {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { ...log, textbookId: id, contentId: chapterId, finishedContentIds: [chapterId] },
+        });
+        assert.equal(logA.status, 201, 'the owner of the textbook saves as before');
+        const ownBook = await call('/api/textbooks', {
+          method: 'POST',
+          headers: as('user-b'),
+          body: { title: 'B only' },
+        });
+        const ownId = (ownBook.data['textbook'] as { id: number }).id;
+        const logB = await call('/api/study-logs', {
+          method: 'POST',
+          headers: as('user-b'),
+          body: log,
+        });
+        assert.equal(logB.status, 201);
+        const logBId = (logB.data['studyLog'] as { id: number }).id;
+        for (const parents of [
+          { textbookId: id },
+          { textbookId: id, contentId: chapterId },
+          { textbookId: ownId, finishedContentIds: [chapterId] },
+        ]) {
+          const body = { ...log, ...parents };
+          const name = JSON.stringify(parents);
+          const create = await call('/api/study-logs', {
+            method: 'POST',
+            headers: as('user-b'),
+            body,
+          });
+          assert.equal(create.status, 400, name);
+          const update = await call(`/api/study-logs/${logBId}`, {
+            method: 'PUT',
+            headers: as('user-b'),
+            body,
+          });
+          assert.equal(update.status, 400, name);
+        }
+        const intruder = await call(exercisesPath, {
+          method: 'POST',
+          headers: as('user-b'),
+          body: { number: '2', body: 'B problem' },
+        });
+        assert.equal(intruder.status, 404);
+        const answer = await call(`/api/exercises/${exerciseId}/answer`, {
+          method: 'PUT',
+          headers: as('user-b'),
+          body: { body: 'B answer' },
+        });
+        assert.equal(answer.status, 404);
+        const attempt = await call(`/api/exercises/${exerciseId}/attempts`, {
+          method: 'POST',
+          headers: as('user-b'),
+          body: { result: 'wrong' },
+        });
+        assert.equal(attempt.status, 404);
+        const ownAnswer = await call(`/api/exercises/${exerciseId}/answer`, {
+          method: 'PUT',
+          headers: as('user-a'),
+          body: { body: 'A answer' },
+        });
+        assert.equal(ownAnswer.status, 200, 'the answer slot is still the owner’s');
+        const ownAttempt = await call(`/api/exercises/${exerciseId}/attempts`, {
+          method: 'POST',
+          headers: as('user-a'),
+          body: { result: 'correct' },
+        });
+        assert.equal(ownAttempt.status, 201);
+
         for (const path of ['/api/LEVEL', '/api/Level/setup']) {
           assert.equal((await call(path, { headers: as('user-b') })).status, 403, path);
         }

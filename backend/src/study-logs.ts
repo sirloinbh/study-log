@@ -8,7 +8,7 @@ import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { syncFirstReview } from './reviews.js';
 import { firstRow } from './rows.js';
 import { inTransaction, likePattern } from './sql.js';
-import { parseId } from './standard/http.js';
+import { HttpError, parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
 
 export const studyStatuses = ['planned', 'in_progress', 'done', 'stopped'] as const;
@@ -184,6 +184,24 @@ const missingReference: Record<string, string> = {
   study_log_contents_content_fkey: 'Contents entry not found',
 };
 
+// The textbook and contents entries must be the user's own: row-level security hides the others, but a
+// foreign key does not. They are locked so they cannot be deleted before the save commits.
+async function checkReferences(client: Pick<PoolClient, 'query'>, log: StudyLogInput) {
+  if (log.textbookId === null) return;
+  const book = await client.query('SELECT 1 FROM textbooks WHERE id = $1 FOR SHARE', [
+    log.textbookId,
+  ]);
+  if (!book.rowCount) throw new HttpError(400, 'Textbook not found');
+  const ids = [...new Set(log.finishedContentIds)];
+  if (log.contentId !== null && !ids.includes(log.contentId)) ids.push(log.contentId);
+  if (ids.length === 0) return;
+  const found = await client.query(
+    'SELECT id FROM textbook_contents WHERE id = ANY($1::bigint[]) FOR SHARE',
+    [ids],
+  );
+  if (found.rowCount !== ids.length) throw new HttpError(400, 'Contents entry not found');
+}
+
 // The entries a log finished are rewritten as a whole with the log, in the log's transaction. The
 // composite foreign key keeps each one inside the log's textbook.
 async function saveFinished(
@@ -243,6 +261,7 @@ export function studyLogRoutes(pool: Pool) {
     const result = await write(() =>
       inTransaction(pool, (client) =>
         oncePerKey(client, key, fingerprintOf(req, log), async () => {
+          await checkReferences(client, log);
           const { rows } = await client.query<{ id: number }>(
             `WITH saved AS (
              INSERT INTO study_logs (study_date, start_time, end_time, duration_minutes, memo,
@@ -290,6 +309,7 @@ export function studyLogRoutes(pool: Pool) {
         );
         const previous = before.rows[0];
         if (!previous) return undefined;
+        await checkReferences(client, log);
         await client.query(
           `WITH saved AS (
              UPDATE study_logs SET study_date = $2, start_time = $3, end_time = $4,
