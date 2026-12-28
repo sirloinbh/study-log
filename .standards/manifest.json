@@ -1,5 +1,5 @@
 {
-  "centralSha": "0f44e72c35899db94e8a39492c64800aaf83c104",
+  "centralSha": "76a33a7908df7bd128d1f86526e56deb86199c21",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -190,7 +190,7 @@
     },
     ".standards/check.mjs": {
       "mode": "full",
-      "sha256": "1c24565c5990711b335f242724ce81c4d7ad056129a87bdb8623c409e78b0688",
+      "sha256": "2419ac455d8db62d8cc33dd9b8a2e19f19619a3fb4f448c7d8651845d811a20b",
       "source": "scripts/standards-check.mjs"
     },
     ".standards/ci-migrate.sh": {
@@ -576,7 +576,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "525dd72578169b042845c6764963eaa59da6986ab6ab7a9ca56969929dc4c157",
+      "sha256": "33d9e78d698633bce41cc310a2e465c43dd37b1cc72e4c1004a96c9f4f3f257b",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
