@@ -5,7 +5,7 @@ import { auditChange } from '../audit-log.js';
 import { removeStoredFiles, storedKeys } from '../exercise-files.js';
 import type { FileStorage } from '../file-storage.js';
 import { inTransaction } from '../sql.js';
-import { parseId } from '../standard/http.js';
+import { HttpError, parseId } from '../standard/http.js';
 import type { Translator } from '../translation.js';
 import {
   deleteAnswer,
@@ -13,6 +13,7 @@ import {
   exerciseExists,
   getAnswerBody,
   getExercise,
+  holdExercise,
   setImportant,
   updateExercise,
   upsertAnswer,
@@ -94,6 +95,7 @@ export function exerciseRoutes(pool: Pool, translator: Translator, storage: File
     const { body } = answerInput.parse(req.body);
     try {
       const answer = await inTransaction(pool, async (client) => {
+        if (!(await holdExercise(client, id))) throw new HttpError(404, notFound.error);
         const saved = await upsertAnswer(client, id, body);
         await auditChange(req, res, client, 'update', 'exercise_answer', id, { exerciseId: id });
         return saved;

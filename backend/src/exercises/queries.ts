@@ -37,6 +37,13 @@ export async function chapterExists(
   return Boolean(rowCount);
 }
 
+/** Whether the user sees the exercise; keeps it from being deleted until the transaction ends. */
+export async function holdExercise(db: Db, id: number) {
+  // Row-level security hides other users' exercises here, but not from a child row's foreign key.
+  const { rowCount } = await db.query('SELECT 1 FROM exercises WHERE id = $1 FOR KEY SHARE', [id]);
+  return Boolean(rowCount);
+}
+
 export async function listChapterExercises(db: Db, textbookId: number, contentId: number) {
   const { rows } = await db.query<Exercise>(
     `SELECT ${columns} FROM exercises WHERE textbook_id = $1 AND content_id = $2 ORDER BY id`,

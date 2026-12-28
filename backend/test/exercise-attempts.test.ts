@@ -41,6 +41,8 @@ test('an attempt is saved with today as its default date (#356)', async () => {
       seen.push(values ?? []);
       return { rows: [{ id: 5 }], rowCount: 1 };
     }
+    // The exercise is visible to the user (#762).
+    if (sql.endsWith('FOR KEY SHARE')) return { rows: [{}], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   };
   const pool = {
