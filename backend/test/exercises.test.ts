@@ -104,7 +104,8 @@ test('the body keeps its line breaks and the number is trimmed', async () => {
     const body = '  다음 행렬의 역행렬을 구하시오.\n\n  A = [[1, 2], [3, 4]]\n';
     const { status } = await call(list, { method: 'POST', body: { number: ' 3.1 ', body } });
     assert.equal(status, 201);
-    assert.deepEqual(sent[0], [1, 2, '3.1', body, false]);
+    // sent[0] is the chapter check (#762).
+    assert.deepEqual(sent[1], [1, 2, '3.1', body, false]);
   });
 });
 
@@ -179,7 +180,8 @@ test('an exercise without an answer reads as null and the answer keeps its line 
     const body = '  x = 2\n\n  (풀이 생략)\n';
     const saved = await call(answer, { method: 'PUT', body: { body } });
     assert.equal(saved.status, 200);
-    assert.deepEqual(sent[1], [1, body]);
+    // sent[1] is the exercise check (#762).
+    assert.deepEqual(sent[2], [1, body]);
     assert.deepEqual(saved.data, { answer: { exerciseId: 1, body } });
   });
 });
