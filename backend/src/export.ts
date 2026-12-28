@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 
 import { calendarDate } from './dates.js';
 import { streamExport } from './export-all.js';
+import { csvCell } from './standard/files.js';
 import { currentIsOwner } from './user-scope.js';
 
 const exportDate = calendarDate(
@@ -19,18 +20,11 @@ export const exportQuery = z
     error: 'The start date cannot be after the end date',
   });
 
-// One CSV cell. A cell with a comma, quote or line break is quoted, quotes doubled. A cell a
-// spreadsheet would read as a formula (starting with = + @, or - not followed by a space) gets a
-// leading apostrophe, so opening an export cannot run anything. Dashes before a space stay: memos
-// start list items that way.
-export function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let text = String(value);
-  if (/^([=+@\t\r]|-(?! ))/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
 const bom = String.fromCharCode(0xfeff);
+
+// Cells are escaped by the shared helper (#747, standard/files.ts): text a spreadsheet would run as a formula gets a
+// leading apostrophe.
+export { csvCell };
 
 // A UTF-8 byte order mark first, so Excel reads Korean text right; rows end with CRLF (RFC 4180).
 export const toCsv = (header: string[], rows: unknown[][]) =>
