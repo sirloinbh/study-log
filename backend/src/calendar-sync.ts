@@ -341,10 +341,13 @@ export function calendarSyncRoutes(
     });
   });
 
+  // The user the sign-in state is made for; empty in a local run without sign-in.
+  const stateUser = () => currentUserId() ?? '';
+
   // The address of Google's sign-in page. The browser goes there and Google sends it back to /callback.
   router.post('/connect', (_req, res) => {
     const { config, tokenKey } = configured();
-    res.json({ url: client.authUrl(config, makeState(tokenKey)) });
+    res.json({ url: client.authUrl(config, makeState(tokenKey, stateUser())) });
   });
 
   // Where Google sends the browser back to: saves the long-term access and makes the calendar.
@@ -353,7 +356,7 @@ export function calendarSyncRoutes(
     const back = (result: string) => res.redirect(`/settings?calendar=${result}`);
     const { code, state, error } = req.query;
     if (error || typeof code !== 'string' || typeof state !== 'string') return back('declined');
-    if (!checkState(state, tokenKey)) return back('failed');
+    if (!checkState(state, tokenKey, stateUser())) return back('failed');
     try {
       const refresh = await client.exchangeCode(config, code);
       const calendarId = await client.createCalendar(

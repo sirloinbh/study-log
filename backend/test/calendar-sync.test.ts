@@ -35,13 +35,18 @@ test('the key must be 32 bytes of base64', () => {
 });
 
 test('the sign-in state is accepted only when signed, fresh and untouched', () => {
-  const state = makeState(key, 1_000);
-  assert.equal(checkState(state, key, 2_000), true);
-  assert.equal(checkState(state, key, 1_000 + 11 * 60 * 1000), false, 'expired');
-  assert.equal(checkState(state, randomBytes(32), 2_000), false, 'another key');
+  const state = makeState(key, 'user-a', 1_000);
+  assert.equal(checkState(state, key, 'user-a', 2_000), true);
+  assert.equal(checkState(state, key, 'user-b', 2_000), false, 'another user');
+  assert.equal(checkState(state, key, '', 2_000), false, 'no user');
+  assert.equal(checkState(state, key, 'user-a', 1_000 + 11 * 60 * 1000), false, 'expired');
+  assert.equal(checkState(state, randomBytes(32), 'user-a', 2_000), false, 'another key');
   const [expiry, nonce, signature] = state.split('.');
-  assert.equal(checkState(`${Number(expiry) + 1}.${nonce}.${signature}`, key, 2_000), false);
-  assert.equal(checkState('nonsense', key), false);
+  assert.equal(
+    checkState(`${Number(expiry) + 1}.${nonce}.${signature}`, key, 'user-a', 2_000),
+    false,
+  );
+  assert.equal(checkState('nonsense', key, 'user-a'), false);
 });
 
 test('settings need all four values, and the key must be valid', () => {

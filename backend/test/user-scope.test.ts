@@ -147,3 +147,51 @@ test('a read tool runs as the caller, a write tool sets the caller for its trans
     'a write tool sets the user on its transaction, not on the request',
   );
 });
+
+test('a tool call for another user is refused while the role skips row-level security', async () => {
+  const ran: string[] = [];
+  const make = (access: 'read' | 'write') => ({
+    access,
+    run: async () => {
+      ran.push(access);
+      return { result: 'ok' };
+    },
+  });
+  type Run = (input: unknown, context: unknown) => Promise<unknown>;
+  const call = async (isolated: boolean, caller: string) => {
+    const tools = toolsAsCaller([make('read'), make('write')], { ownerUserId: 'owner', isolated });
+    for (const tool of tools) {
+      const context = { db: { query: async () => ({ rows: [] }) }, caller: { owner: caller } };
+      await (tool.run as unknown as Run)({}, context);
+    }
+  };
+  for (const access of ['read', 'write'] as const) {
+    const [tool] = toolsAsCaller([make(access)], { ownerUserId: 'owner', isolated: false });
+    const context = { db: { query: async () => ({ rows: [] }) }, caller: { owner: 'other' } };
+    await assert.rejects(async () => (tool?.run as unknown as Run)({}, context), { status: 403 });
+  }
+  assert.deepEqual(ran, [], 'a refused tool never runs');
+  await call(false, 'owner');
+  await call(true, 'other');
+  assert.deepEqual(ran, ['read', 'write', 'read', 'write']);
+});
+
+test('an owner-only path is refused to another user in any letter case', () => {
+  const access = { ownerUserId: 'owner', isolated: true };
+  const ask = (user: string, path: string) => {
+    let status = 200;
+    const res = {
+      status(code: number) {
+        status = code;
+        return res;
+      },
+      json: () => res,
+    };
+    userScope(access)({ path, user: { id: user } } as never, res as never, () => undefined);
+    return status;
+  };
+  for (const path of ['/level', '/LEVEL', '/Level/setup']) {
+    assert.equal(ask('other', path), 403, path);
+    assert.equal(ask('owner', path), 200, path);
+  }
+});

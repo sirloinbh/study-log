@@ -35,19 +35,20 @@ const stateLifetimeMs = 10 * 60 * 1000;
 const sign = (payload: string, key: Buffer) =>
   createHmac('sha256', key).update(`calendar-state:${payload}`).digest('base64url');
 
-// `<expiry ms>.<nonce>.<signature>`: only this server can make one, and it stops working after ten minutes.
-export function makeState(key: Buffer, now = Date.now()) {
+// `<expiry ms>.<nonce>.<signature>`: only this server can make one, and it stops working after ten minutes. The
+// signature also covers the user who started the sign-in, so the state works for that user alone (#757).
+export function makeState(key: Buffer, userId: string, now = Date.now()) {
   const payload = `${now + stateLifetimeMs}.${randomBytes(12).toString('base64url')}`;
-  return `${payload}.${sign(payload, key)}`;
+  return `${payload}.${sign(`${payload}.${userId}`, key)}`;
 }
 
-export function checkState(state: string, key: Buffer, now = Date.now()) {
+export function checkState(state: string, key: Buffer, userId: string, now = Date.now()) {
   const parts = state.split('.');
   const [expires, nonce, signature] = parts;
   if (parts.length !== 3 || expires === undefined || nonce === undefined || signature === undefined)
     return false;
   const payload = `${expires}.${nonce}`;
-  const expected = Buffer.from(sign(payload, key));
+  const expected = Buffer.from(sign(`${payload}.${userId}`, key));
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
   return Number(expires) > now;

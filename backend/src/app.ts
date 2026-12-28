@@ -250,7 +250,7 @@ export function createApp(
   registerToolRoutes(app, {
     app: 'study-log',
     // With the sign-in on, a tool call runs as the user its signed token names (#577).
-    tools: options.auth ? toolsAsCaller(tools) : tools,
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
