@@ -180,3 +180,12 @@ test('translations share the same cap with extraction (#267)', async () => {
     { extractor, translator },
   );
 });
+
+test('markers that open a stream which never ends are read in one pass (#789)', () => {
+  const started = performance.now();
+  const unended = Buffer.from('/Type/ObjStm>>stream\n'.repeat(50_000), 'latin1');
+  assert.equal(countPdfPages(unended), undefined);
+  const oneEnd = Buffer.concat([unended, Buffer.from('endstream')]);
+  assert.equal(countPdfPages(oneEnd), undefined);
+  assert.ok(performance.now() - started < 2000);
+});
