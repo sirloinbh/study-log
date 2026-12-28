@@ -11,6 +11,7 @@ import { type FileStorage, FileStorageError } from './file-storage.js';
 import { createGate } from './gate.js';
 import { firstRow } from './rows.js';
 import { inTransaction } from './sql.js';
+import { checkUpload, cleanFileName } from './standard/files.js';
 import { parseId } from './standard/http.js';
 
 // The files a delete of an exercise, a chapter (with its sections) or a textbook takes with it
@@ -94,16 +95,17 @@ export const maxConcurrentUploads = 4;
 // exercise_files. Same bound as the table.
 export const maxFileBytes = 20 * 1024 * 1024;
 
-// The formats allowed and how each one starts. The type is read from the bytes, never from the name
-// or the type the browser sent, so a file that only claims to be a PDF is refused.
-const formats = [
-  { type: 'application/pdf', extension: 'pdf', magic: [0x25, 0x50, 0x44, 0x46, 0x2d] }, // %PDF-
-  { type: 'image/jpeg', extension: 'jpg', magic: [0xff, 0xd8, 0xff] },
-  { type: 'image/png', extension: 'png', magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
-] as const;
-
-export const detectFormat = (bytes: Buffer) =>
-  formats.find(({ magic }) => magic.every((byte, i) => bytes[i] === byte));
+// The formats allowed. The type is read from the bytes (shared helper, #747), never from the name or the type the
+// browser sent, so a file that only claims to be a PDF is refused.
+export function detectFormat(bytes: Buffer) {
+  const checked = checkUpload(bytes, { maxBytes: maxFileBytes, allow: ['pdf', 'jpeg', 'png'] });
+  return checked.ok
+    ? {
+        type: checked.mime as 'application/pdf' | 'image/jpeg' | 'image/png',
+        extension: checked.ext,
+      }
+    : undefined;
+}
 
 const roleInput = z.enum(['problem', 'answer'], {
   error: (issue) =>
@@ -237,9 +239,11 @@ export function exerciseFileRoutes(
       const format = detectFormat(file.buffer);
       if (!format)
         return void res.status(415).json({ error: 'Only PDF, JPEG and PNG files can be uploaded' });
-      const name = displayName(file.originalname);
-      if (name.length > 255)
+      const shown = displayName(file.originalname);
+      if (shown.length > 255)
         return void res.status(400).json({ error: 'The file name must be at most 255 characters' });
+      // #747: no path or header characters in the stored name; displayName also drops direction overrides.
+      const name = cleanFileName(shown);
       if (before.bytes + file.size > maxBytesPerExercise)
         return void res.status(413).json(tooManyBytes);
 

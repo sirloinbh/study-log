@@ -24,8 +24,8 @@ test('a CSV cell is quoted for commas, quotes and line breaks, and formulas are 
   assert.equal(csvCell('+1'), "'+1");
   assert.equal(csvCell('@cmd'), "'@cmd");
   assert.equal(csvCell('-2+3'), "'-2+3");
-  // A Markdown list item is not a formula.
-  assert.equal(csvCell('- first'), '- first');
+  // #747: the shared rule marks every leading dash, a Markdown list item included.
+  assert.equal(csvCell('- first'), "'- first");
 });
 
 test('a CSV starts with a byte order mark and ends every row with CRLF', () => {

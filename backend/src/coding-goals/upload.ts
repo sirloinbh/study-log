@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import multer from 'multer';
 
 import { maxFileBytes } from '../coding-goal-import.js';
+import { checkUpload } from '../standard/files.js';
 import { HttpError } from '../standard/http.js';
 
 // One sheet of a workbook as rows of text; the first row is the header. Dates come as YYYY-MM-DD.
@@ -36,8 +37,8 @@ export async function receive(req: Request, res: Response) {
 }
 
 export async function readSheets(read: WorkbookReader, file: Buffer) {
-  // An .xlsx file is a zip archive.
-  if (file.length < 4 || file[0] !== 0x50 || file[1] !== 0x4b)
+  // An .xlsx file is a zip archive; the type comes from the bytes (#747).
+  if (!checkUpload(file, { maxBytes: maxFileBytes, allow: ['xlsx', 'zip'] }).ok)
     throw new HttpError(400, 'The file is not an .xlsx workbook');
   let sheets: Sheet[];
   try {
