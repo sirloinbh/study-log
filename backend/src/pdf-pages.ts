@@ -16,6 +16,8 @@ const dictionaryWindow = 512;
 // server inflate more than the total in all.
 const maxInflatedBytes = 64 * 1024 * 1024;
 const maxInflatedTotal = 256 * 1024 * 1024;
+// More object streams than any book has; the rest of such a file is not looked at.
+const maxObjectStreams = 10_000;
 
 const count = (text: string) => [...text.matchAll(page)].length;
 
@@ -24,7 +26,12 @@ export function countPdfPages(bytes: Buffer): number | undefined {
   const text = bytes.toString('latin1');
   let pages = count(text);
   let inflatedTotal = 0;
+  let examined = 0;
+  // The next `endstream` found so far. Starts only grow, so it is searched for once per position
+  // and many markers before one end do not each scan the file.
+  let end = 0;
   for (const match of text.matchAll(objectStreamType)) {
+    if (++examined > maxObjectStreams) break;
     const from = match.index + match[0].length;
     const close = text.slice(from, from + dictionaryWindow).indexOf('>>');
     if (close < 0) continue;
@@ -32,8 +39,9 @@ export function countPdfPages(bytes: Buffer): number | undefined {
     const stream = streamStart.exec(text.slice(afterDictionary, afterDictionary + 16));
     if (!stream) continue;
     const start = afterDictionary + stream[0].length;
-    const end = text.indexOf('endstream', start);
-    if (end < 0) continue;
+    if (end < start) end = text.indexOf('endstream', start);
+    // None after this stream, so none after a later one either.
+    if (end < 0) break;
     try {
       const inflated = inflateSync(bytes.subarray(start, end), {
         maxOutputLength: Math.min(maxInflatedBytes, maxInflatedTotal - inflatedTotal),
