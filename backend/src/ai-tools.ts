@@ -110,7 +110,9 @@ export const tools = [
     access: 'read',
     action: 'read',
     entity: 'schedule',
-    run: async (range, { db }: { db: Db }) => ({ result: await scheduleItems(db, range) }),
+    run: async (range, { db }: { db: Db }) => ({
+      result: await scheduleItems(db, range, serviceDate()),
+    }),
   }),
   defineTool({
     name: 'list_study_logs',
