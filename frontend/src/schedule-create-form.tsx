@@ -9,6 +9,7 @@ import { apiKey, useApiQuery } from './lib/query';
 import { DateInput } from './picker-fields';
 import { defaultEnd, defaultHours, hoursToMinutes } from './schedule';
 import { contentLabel, type ContentNode, type Textbook } from './textbook';
+import { contentsKey, contentsPath } from './textbook-keys';
 
 export type Notice = { kind: 'status' | 'alert'; text: string } | undefined;
 
@@ -57,8 +58,8 @@ export function ScheduleCreateForm({
   const textbooksFailed = textbooksQuery.isError;
   // One cached list per book, so a slow answer for another one is never offered for this one.
   const chaptersQuery = useApiQuery<{ contents: ContentNode[] }>(
-    apiKey('/api/textbooks', textbookId, 'contents'),
-    `/api/textbooks/${textbookId}/contents`,
+    contentsKey(textbookId),
+    contentsPath(textbookId),
     // Always stale: choosing a book again reads its chapters again.
     { enabled: Boolean(textbookId), staleTime: 0 },
   );

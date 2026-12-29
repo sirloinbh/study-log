@@ -54,8 +54,22 @@ test('HTML and script links in a memo are never rendered as markup', () => {
   expect(render('[클릭](javascript:alert(1)) ![그림](javascript:alert(1))')).toBe(
     '<div class="memo"><p>클릭 그림</p></div>',
   );
-  // A safe image still shows.
-  expect(render('![그래프](https://example.com/g.png)')).toMatch(
-    /<img src="https:\/\/example.com\/g.png" alt="그래프"\/>/,
+});
+
+// #788: the deployed page may load images from its own address and two avatar hosts only (nginx.conf).
+test('an image the page may not load is a link to it, and an allowed one still shows', () => {
+  const link = (address: string, text: string) =>
+    `<a href="${address}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  expect(render('![그래프](https://example.com/g.png)')).toContain(
+    link('https://example.com/g.png', '그래프'),
+  );
+  expect(render('![](https://example.com/g.png)')).toContain(
+    link('https://example.com/g.png', 'https://example.com/g.png'),
+  );
+  for (const address of ['/icons/a.png', 'https://avatars.githubusercontent.com/u/1'])
+    expect(render(`![그림](${address})`)).toContain(`<img src="${address}" alt="그림"/>`);
+  // Inside a link the image is only its text: a link cannot hold another link.
+  expect(render('[![그래프](https://example.com/g.png)](https://example.com/page)')).toContain(
+    link('https://example.com/page', '그래프'),
   );
 });
