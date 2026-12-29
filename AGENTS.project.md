@@ -13,6 +13,7 @@
 
 ## 서비스 규칙
 
+- Sign-in: on the server every `/api` route except the health check requires the shared sign-in, and only the owner is let in (#221, #577). "No login" in AGENTS.md is true only for the local development run.
 - 학습 일정: [docs/decisions/schedule-rules.md](docs/decisions/schedule-rules.md)
 - 복습 주기: [docs/decisions/review-rules.md](docs/decisions/review-rules.md)
 - Text extraction from files: [docs/decisions/extraction-rules.md](docs/decisions/extraction-rules.md)
