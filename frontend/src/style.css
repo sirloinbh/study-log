@@ -692,43 +692,12 @@
 .swipe-action {
   touch-action: pan-y;
 }
-.completed-strikethrough {
-  @apply text-muted-foreground line-through;
-}
 .review-done {
   @apply flex items-center gap-2 text-primary;
-}
-.success-checkmark-tick {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 0;
-  animation: success-checkmark-draw 0.3s ease-out;
-}
-@keyframes success-checkmark-draw {
-  from {
-    stroke-dashoffset: 24;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .success-checkmark-tick {
-    animation: none;
-  }
 }
 .undo-toast {
   /* On the phone above the bottom tab bar (3.5rem plus the safe area, see bottom-tab-bar.tsx) (#778). */
   @apply fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-border bg-popover px-4 py-3 text-popover-foreground shadow-lg md:bottom-4;
-}
-/* Search: marked matches and recent searches (#593). */
-mark {
-  @apply rounded-sm bg-ring px-0.5 text-primary;
-}
-.recent-searches {
-  @apply grid gap-2;
-}
-.recent-searches-head {
-  @apply m-0 text-body-sm font-semibold text-muted-foreground;
-}
-.recent-searches ul {
-  @apply m-0 list-none p-0;
 }
 /* The shortcut named in the Undo toast (#656). */
 .undo-toast-hint {

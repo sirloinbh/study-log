@@ -190,10 +190,10 @@ test('matching words are wrapped in <mark> in the memo and the textbook, and the
   );
 });
 
-test('the last five terms are remembered, newest first, and offered while the box is empty (#593)', async () => {
+test('the recent terms are remembered, newest first, and offered while the box is empty (#593)', async () => {
   reset();
   await open(stored);
-  for (const term of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a3']) {
+  for (const term of ['a1', 'a2', 'a3', 'a4', 'A3']) {
     fillIn('Search term', term);
     search();
     await within(card()).findByText(/No results for/);
@@ -203,8 +203,21 @@ test('the last five terms are remembered, newest first, and offered while the bo
   expect(
     within(recent)
       .getAllByRole('button')
-      .map((b) => b.textContent),
-  ).toEqual(['a3', 'a6', 'a5', 'a4', 'a2', 'Clear recent searches']);
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+  ).toEqual([
+    'Clear all',
+    'A3',
+    'Remove A3',
+    'a4',
+    'Remove a4',
+    'a2',
+    'Remove a2',
+    'a1',
+    'Remove a1',
+  ]);
+  // One term can be taken off the list.
+  fireEvent.click(within(recent).getByRole('button', { name: 'Remove a1' }));
+  expect(within(recent).queryByRole('button', { name: 'a1' })).toBeNull();
   // They are shown only while the box is empty.
   fillIn('Search term', 'x');
   expect(within(card()).queryByRole('region', { name: 'Recent searches' })).toBeNull();
@@ -212,14 +225,14 @@ test('the last five terms are remembered, newest first, and offered while the bo
   fillIn('Search term', '');
   fireEvent.click(
     within(within(card()).getByRole('region', { name: 'Recent searches' })).getByRole('button', {
-      name: 'a6',
+      name: 'a4',
     }),
   );
-  await waitFor(() => expect(within(card()).getByLabelText('Search term')).toHaveValue('a6'));
+  await waitFor(() => expect(within(card()).getByLabelText('Search term')).toHaveValue('a4'));
   fillIn('Search term', '');
-  fireEvent.click(within(card()).getByRole('button', { name: 'Clear recent searches' }));
+  fireEvent.click(within(card()).getByRole('button', { name: 'Clear all' }));
   expect(within(card()).queryByRole('region', { name: 'Recent searches' })).toBeNull();
-  expect(window.localStorage.getItem('study-log:recent-searches')).toBeNull();
+  expect(window.localStorage.getItem('study-log:recent-searches')).toBe('[]');
 });
 
 test('an empty result suggests widening the date range or clearing the filters (#593)', async () => {

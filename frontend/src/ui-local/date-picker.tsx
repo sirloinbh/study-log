@@ -1,4 +1,4 @@
-// Local fallback for the date-picker pattern. Replace with the design-system version when sirloinbh/design-system#120 ships.
+// Local version of the date-picker pattern. It stays because it joins the app's date field with the local quick-date chips.
 import { useId } from 'react';
 
 import { addDays } from '../components/period-nav/periods';

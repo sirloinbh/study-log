@@ -1,11 +1,11 @@
 import React from 'react';
 
+import { Streak } from './components/achievement/streak';
 import { LoadingRegion } from './components/load-state/load-state';
 import { apiKey, useApiQuery } from './lib/query';
 import { formatMinutes } from './study-logs-data';
 import { AchievementBadge } from './ui-local/achievement-badge';
 import { CompletionStamp } from './ui-local/completion-stamp';
-import { Streak } from './ui-local/streak';
 
 type Goal = {
   date: string;
@@ -19,6 +19,9 @@ type Goal = {
 };
 
 const goalPath = '/api/stats/goal';
+
+// The best run is left out while there is none.
+const bestStreak = (goal: Goal) => goal.bestStreakDays || undefined;
 
 // Daily goal (#479): one fixed goal of 2 hours for every day, today's study against it, and the
 // streak of study days. There is no goal form; the goal is the same on weekdays, weekends and holidays.
@@ -61,10 +64,7 @@ export function StudyGoal() {
             </div>
           )}
           <div className="mt-3">
-            <Streak
-              days={goal.streakDays}
-              {...(goal.bestStreakDays === undefined ? {} : { best: goal.bestStreakDays })}
-            />
+            <Streak count={goal.streakDays} best={bestStreak(goal)} />
           </div>
         </>
       )}
@@ -80,10 +80,7 @@ export function StudyStreak() {
   if (!goal) return null;
   return (
     <div className="mb-3" data-study-streak>
-      <Streak
-        days={goal.streakDays}
-        {...(goal.bestStreakDays === undefined ? {} : { best: goal.bestStreakDays })}
-      />
+      <Streak count={goal.streakDays} best={bestStreak(goal)} />
     </div>
   );
 }

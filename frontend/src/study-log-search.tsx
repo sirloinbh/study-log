@@ -1,6 +1,9 @@
 import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { BusyButton } from './components/busy-button/busy-button';
+import { RecentSearches } from './components/search-assist/recent-searches';
+import { SearchTermHighlight } from './components/search-assist/search-term-highlight';
+import { useRecentSearches } from './components/search-assist/use-recent-searches';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
@@ -18,15 +21,12 @@ import {
 } from './study-logs-data';
 import type { Textbook } from './textbook';
 import { NoResults } from './ui-local/no-results';
-import { RecentSearches } from './ui-local/recent-searches';
 import { setQueryParams } from './ui-local/search-filters';
-import { highlightTerms } from './ui-local/search-term-highlight';
-import { useRecentSearches } from './ui-local/use-recent-searches';
 import { useActionBusy } from './use-action-busy';
 
 // Searching past study logs (#18) by words in the memo, a date range and a
 // textbook. The conditions are kept in the address (#593), so a reload or a shared link searches again,
-// and the last five terms are offered while the box is empty. Matches are marked. The shown results are searched again when study log queries are
+// and the recent terms are offered while the box is empty. Matches are marked. The shown results are searched again when study log queries are
 // invalidated (a save or a delete).
 const recentKey = 'study-log:recent-searches';
 
@@ -197,7 +197,8 @@ export function StudyLogSearch({
       {!search.q.trim() && (
         <RecentSearches
           items={recent.items}
-          onPick={(term) => submit({ ...search, q: term })}
+          onSelect={(term) => submit({ ...search, q: term })}
+          onRemove={recent.remove}
           onClear={recent.clear}
         />
       )}
@@ -234,9 +235,15 @@ export function StudyLogSearch({
                     {log.studyType === 'review' && <span className="badge">Review</span>}
                   </div>
                   {log.textbookTitle !== null && (
-                    <p className="log-studied">{highlightTerms(studiedLabel(log), found)}</p>
+                    <p className="log-studied">
+                      <SearchTermHighlight text={studiedLabel(log)} query={found} />
+                    </p>
                   )}
-                  {log.memo && <p className="log-memo">{highlightTerms(log.memo, found)}</p>}
+                  {log.memo && (
+                    <p className="log-memo">
+                      <SearchTermHighlight text={log.memo} query={found} />
+                    </p>
+                  )}
                   {actions?.(log)}
                 </li>
               ))}

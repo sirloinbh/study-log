@@ -906,8 +906,8 @@ test('the Study log page shows the study streak above the form', async () => {
         : undefined,
   );
   render(<StudyLogs today={today} />);
-  expect(await screen.findByText('4 days')).toBeInTheDocument();
-  expect(screen.getByText(/Best: 7 days/)).toBeInTheDocument();
+  expect(await screen.findByText('4 days streak')).toBeInTheDocument();
+  expect(screen.getByText('Best 7')).toBeInTheDocument();
 });
 
 describe('the status of a new log (#772)', () => {

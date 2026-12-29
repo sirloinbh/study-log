@@ -1,4 +1,4 @@
-// Local fallback for the sticky-action-bar pattern. Replace with the design-system version when sirloinbh/design-system#117 ships.
+// Local version of the sticky-action-bar pattern. It stays because there is no shared version of this pattern.
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/utils';

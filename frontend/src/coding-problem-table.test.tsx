@@ -178,7 +178,7 @@ describe('problem tables by difficulty', () => {
     fireEvent.change(screen.getByLabelText('Stage'), { target: { value: 'Stage 2' } });
     expect(shown()).toEqual(['Problem 3', 'Problem 4']);
     const chip = (group: string, name: RegExp) =>
-      within(screen.getByRole('group', { name: group })).getByRole('button', { name });
+      within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name });
     fireEvent.click(chip('Tag', /^Math/));
     expect(shown()).toEqual(['Problem 3']);
     fireEvent.click(chip('Tag', /^Math/));
@@ -188,13 +188,13 @@ describe('problem tables by difficulty', () => {
     fireEvent.click(chip('Status', /^△/));
     expect(shown()).toEqual(['Problem 2']);
     fireEvent.click(chip('Status', /^△/));
-    expect(chip('Status', /^△/).getAttribute('aria-pressed')).toBe('false');
+    expect(chip('Status', /^△/).getAttribute('aria-checked')).toBe('false');
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: '1003' } });
     expect(shown()).toEqual(['Problem 3']);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'problem 1' } });
     expect(shown()).toEqual(['Problem 1']);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'nothing' } });
-    expect(await screen.findByText('No problem matches')).toBeTruthy();
+    expect(await screen.findByText('No problems match these filters')).toBeTruthy();
     // One tap clears the filters and the address.
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(shown()).toHaveLength(4);
@@ -248,22 +248,22 @@ describe('problem tables by difficulty', () => {
     server(topics.map((topic, index) => row(index + 1, { topic })));
     render(<CodingProblems today={today} />);
     await screen.findByRole('table', { name: 'Bronze problems' });
-    const tags = () => within(screen.getByRole('group', { name: 'Tag' }));
+    const tags = () => within(screen.getByRole('radiogroup', { name: 'Tag' }));
     const names = () =>
       tags()
-        .getAllByRole('button', { pressed: false })
+        .getAllByRole('radio', { checked: false })
         .map((button) => button.textContent?.[0]);
     expect(names().slice(0, 6)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
-    expect(tags().queryByRole('button', { name: /^G/ })).toBeNull();
-    const more = tags().getByRole('button', { name: 'Show all 8 tags' });
+    expect(tags().queryByRole('radio', { name: /^G/ })).toBeNull();
+    const more = screen.getByRole('button', { name: 'Show all 8 tags' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(more);
-    expect(tags().getByRole('button', { name: /^H/ })).toBeTruthy();
-    fireEvent.click(tags().getByRole('button', { name: /^H/ }));
-    fireEvent.click(tags().getByRole('button', { name: 'Show fewer tags' }));
+    expect(tags().getByRole('radio', { name: /^H/ })).toBeTruthy();
+    fireEvent.click(tags().getByRole('radio', { name: /^H/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer tags' }));
     // The chosen tag H is kept although it is past the sixth.
-    expect(tags().getByRole('button', { name: /^H/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(tags().queryByRole('button', { name: /^G/ })).toBeNull();
+    expect(tags().getByRole('radio', { name: /^H/ })).toHaveAttribute('aria-checked', 'true');
+    expect(tags().queryByRole('radio', { name: /^G/ })).toBeNull();
   });
 
   test('the status chips count what they would show and the result count follows the filters', async () => {
@@ -271,9 +271,9 @@ describe('problem tables by difficulty', () => {
     render(<CodingProblems today={today} />);
     await screen.findByRole('table', { name: 'Bronze problems' });
     expect(screen.getByText('3 problems')).toBeTruthy();
-    const status = within(screen.getByRole('group', { name: 'Status' }));
-    expect(status.getByRole('button', { name: /^Not tried/ }).textContent).toContain('2');
-    fireEvent.click(status.getByRole('button', { name: /^Not tried/ }));
+    const status = within(screen.getByRole('radiogroup', { name: 'Status' }));
+    expect(status.getByRole('radio', { name: /^Not tried/ }).textContent).toContain('2');
+    fireEvent.click(status.getByRole('radio', { name: /^Not tried/ }));
     expect(screen.getByText('2 of 3 problems')).toBeTruthy();
   });
 

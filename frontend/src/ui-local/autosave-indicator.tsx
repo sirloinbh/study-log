@@ -1,4 +1,4 @@
-// Local fallback for the autosave-indicator pattern. Replace with the design-system version when sirloinbh/design-system#120 ships.
+// Local version of the autosave-indicator pattern. It stays because there is no shared version of this pattern.
 
 // Says whether the text typed on this page is kept. `stored` means it is also kept in this browser, so a reload keeps it.
 // The region is always mounted so screen readers announce a change.

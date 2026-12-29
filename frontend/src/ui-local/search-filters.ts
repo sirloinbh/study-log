@@ -1,4 +1,4 @@
-// Local fallback for the search-filters pattern. Replace with the design-system version when sirloinbh/design-system#126 ships.
+// Local version of the search-filters pattern. It stays because the shared list-query helpers only parse and format; this hook reads and writes the address.
 import { useCallback, useSyncExternalStore } from 'react';
 
 // One filter or sort kept in the address (`?status=solved`), so a reload, the back button and a shared link find

@@ -1,4 +1,4 @@
-// Local fallback for the unsaved-changes pattern. Replace with the design-system version when sirloinbh/design-system#127 ships.
+// Local version of the unsaved-changes pattern. It stays because the shared useUnsavedChanges does not catch in-app links or the browser's Back button (sirloinbh/design-system#460).
 import { useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router';
 

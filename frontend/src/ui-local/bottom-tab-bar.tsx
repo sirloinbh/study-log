@@ -1,4 +1,4 @@
-// Local fallback for the bottom-tab-bar pattern. Replace with the design-system version when sirloinbh/design-system#117 ships.
+// Local version of the bottom-tab-bar pattern. It stays because the shared BottomTabBar has no badge with a spoken count and no button tab with its own active state (sirloinbh/design-system#460).
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';

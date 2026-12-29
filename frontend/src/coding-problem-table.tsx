@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import {
   type Result,
@@ -15,7 +15,9 @@ import { CodingProblemCode } from './coding-problem-code';
 import { type Change, CodingProblemDetail } from './coding-problem-detail';
 import { CodingProblemMemo } from './coding-problem-memo';
 import { CodingStageProgress } from './coding-stage-progress';
+import { NoFilterResults } from './components/empty-states/empty-states';
 import { LoadingRegion } from './components/load-state/load-state';
+import { ToggleChips } from './components/toggle-chips/toggle-chips';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
@@ -28,13 +30,49 @@ import { cn } from './lib/utils';
 import { SortableHead } from './ui-local/data-table';
 import { formatSort, parseSort, sortRows } from './ui-local/data-table-sort';
 import { DetailDrawer } from './ui-local/drawer';
-import { FilterChip, FilterChipGroup } from './ui-local/filter-chip';
-import { NoFilterResults } from './ui-local/no-filter-results';
 import { setQueryParams, useQueryParam } from './ui-local/search-filters';
 import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 const rowKey = (row: Pick<TableRow, 'site' | 'problemKey'>) => `${row.site}:${row.problemKey}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
+
+// A named row of filter chips, each with the number of rows it would show. Clicking the chosen chip clears the filter.
+function ChipRow({
+  label,
+  value,
+  options,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; count: number }[];
+  onChange: (value: string) => void;
+  children?: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="coding-chip-group">
+      <span id={id} className="text-body-sm font-medium">
+        {label}
+      </span>
+      <ToggleChips
+        aria-labelledby={id}
+        value={value}
+        onValueChange={onChange}
+        options={options.map((option) => ({
+          value: option.value,
+          label: (
+            <>
+              {option.label}&nbsp;<span className="tabular-nums opacity-70">{option.count}</span>
+            </>
+          ),
+        }))}
+      />
+      {children}
+    </div>
+  );
+}
 
 // The sortable columns; the sort, the filters and the search live in the address (#592).
 // How many tag chips show before "Show all tags" (#645).
@@ -236,47 +274,46 @@ export function CodingProblemTable({
       </div>
       {all && all.length > 0 && (
         <div className="coding-chips">
-          <FilterChipGroup label="Status">
-            {statusMarks.map(({ mark, result, label }) => (
-              <FilterChip
-                key={result}
-                label={`${mark} ${label}`}
-                count={countWith('status', (row) => row.status === result)}
-                pressed={status === result}
-                onToggle={() => setStatus(status === result ? '' : result)}
-              />
-            ))}
-            <FilterChip
-              label="Not tried"
-              count={countWith('status', (row) => row.status === null)}
-              pressed={status === 'none'}
-              onToggle={() => setStatus(status === 'none' ? '' : 'none')}
-            />
-          </FilterChipGroup>
-          <FilterChipGroup label="Tier">
-            {tierGroups.map((group) => (
-              <FilterChip
-                key={group}
-                label={group}
-                count={countWith('tier', (row) => tierGroupOf(row.level) === group)}
-                pressed={tier === group}
-                onToggle={() => setTier(tier === group ? '' : group)}
-              />
-            ))}
-          </FilterChipGroup>
-          <FilterChipGroup label="Tag">
-            {(allTags
+          <ChipRow
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              ...statusMarks.map(({ mark, result, label }) => ({
+                value: result,
+                label: `${mark} ${label}`,
+                count: countWith('status', (row) => row.status === result),
+              })),
+              {
+                value: 'none',
+                label: 'Not tried',
+                count: countWith('status', (row) => row.status === null),
+              },
+            ]}
+          />
+          <ChipRow
+            label="Tier"
+            value={tier}
+            onChange={setTier}
+            options={tierGroups.map((group) => ({
+              value: group,
+              label: group,
+              count: countWith('tier', (row) => tierGroupOf(row.level) === group),
+            }))}
+          />
+          <ChipRow
+            label="Tag"
+            value={topic}
+            onChange={setTopic}
+            options={(allTags
               ? topics
               : topics.filter((value, index) => index < tagsShown || value === topic)
-            ).map((value) => (
-              <FilterChip
-                key={value}
-                label={value}
-                count={countWith('topic', (row) => row.topic === value)}
-                pressed={topic === value}
-                onToggle={() => setTopic(topic === value ? '' : value)}
-              />
-            ))}
+            ).map((value) => ({
+              value,
+              label: value,
+              count: countWith('topic', (row) => row.topic === value),
+            }))}
+          >
             {topics.length > tagsShown && (
               <Button
                 type="button"
@@ -287,7 +324,7 @@ export function CodingProblemTable({
                 {allTags ? 'Show fewer tags' : `Show all ${topics.length} tags`}
               </Button>
             )}
-          </FilterChipGroup>
+          </ChipRow>
           <p aria-live="polite" className="status">
             {shown.length === all.length
               ? `${all.length} problems`
@@ -304,7 +341,12 @@ export function CodingProblemTable({
       ) : all.length === 0 ? (
         <EmptyState title="No problems yet" headingLevel="h3" />
       ) : groups.length === 0 ? (
-        <NoFilterResults title="No problem matches" onClear={clearFilters} />
+        <NoFilterResults
+          subject="problems"
+          headingLevel="h3"
+          resetLabel="Clear filters"
+          onReset={clearFilters}
+        />
       ) : (
         groups.map(({ group, rows }) => (
           <div key={group} className="coding-tier">

@@ -1,4 +1,4 @@
-// Local fallback for the bottom-sheet pattern (phone width test). Replace with the design-system version when sirloinbh/design-system#118 ships.
+// Local version of the bottom-sheet pattern (phone width test). It stays because the shared width test is private to AdaptivePanel.
 import { useSyncExternalStore } from 'react';
 
 // True below the md breakpoint (768px). Without matchMedia (tests, old browsers) it is false: the desktop layout.

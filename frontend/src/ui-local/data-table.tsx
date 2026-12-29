@@ -1,4 +1,4 @@
-// Local fallback for the data-table pattern. Replace with the design-system version when sirloinbh/design-system#121 ships.
+// Local version of the data-table pattern. It stays because the shared DataTable does not offer its sortable header alone, and this table draws its own rows.
 import { Button } from '../components/ui/button';
 import { nextSort, type Sort } from './data-table-sort';
 

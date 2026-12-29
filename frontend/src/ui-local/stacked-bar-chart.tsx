@@ -1,4 +1,4 @@
-// Local fallback for the stacked bar-chart pattern. Replace with the design-system version when sirloinbh/design-system#122 ships.
+// Local version of the stacked bar-chart pattern. It stays because the shared StackedBarChart pads every bar by 8px, so 30 days on a phone are drawn about 1px wide (sirloinbh/design-system#460).
 import { useId } from 'react';
 
 import { formatValue, niceMax, share } from '../components/chart/chart-data';
