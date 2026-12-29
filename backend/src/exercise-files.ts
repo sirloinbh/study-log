@@ -189,6 +189,7 @@ export async function receive(req: Request, res: Response) {
 // Answers a storage failure with its status; anything else is a server fault.
 const storageFailed = (error: unknown, res: Response) => {
   if (!(error instanceof FileStorageError)) throw error;
+  if (res.destroyed) return;
   res.status(error.status).json({ error: error.message });
 };
 
@@ -248,8 +249,13 @@ export function exerciseFileRoutes(
         return void res.status(413).json(tooManyBytes);
 
       const key = `exercises/${id}/${randomUUID()}.${format.extension}`;
+      // The person left (tab closed): the upload stops and its slot is free again.
+      const stop = new AbortController();
+      const left = () => stop.abort();
+      if (res.destroyed) left();
+      res.once('close', left);
       try {
-        await storage.put(key, file.buffer, format.type);
+        await storage.put(key, file.buffer, format.type, stop.signal);
       } catch (error) {
         return void storageFailed(error, res);
       }

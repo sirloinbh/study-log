@@ -159,6 +159,8 @@ export async function withApi(
         method?: string;
         body?: unknown;
         rawBody?: string;
+        // Leaves the request, as a closed tab does.
+        signal?: AbortSignal;
         form?: FormData;
         contentType?: string;
         headers?: Record<string, string>;
@@ -309,6 +311,7 @@ export async function withApi(
         },
         // A form sets its own multipart content type and boundary (#28).
         ...(body === undefined ? {} : { body }),
+        ...(init.signal && { signal: init.signal }),
       });
       // 204 responses have no body; a stored file (#28) is not JSON.
       const bytes = Buffer.from(await response.arrayBuffer());
