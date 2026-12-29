@@ -5,19 +5,26 @@ import type { Change } from './coding-problem-detail';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { apiKey, useApiQuery } from './lib/query';
+import { useReportDirty } from './use-report-dirty';
 
 // The answer code of each attempt (#557). The latest attempt's code is edited from the problem's
 // row; the code of earlier attempts is listed under it, so each solve keeps its own code.
+//
+// An open draft stays with the attempt it was started on: adding an attempt meanwhile neither drops the text nor
+// moves it to the new attempt. Only when that attempt is deleted does the text go to the latest one (#766).
 export function CodingProblemCode({
   problem,
   busy,
   action,
   change,
+  onDirty,
 }: {
   problem: { id: number; title: string };
   busy: boolean;
   action: string | undefined;
   change: Change;
+  /** Told whether there is typed code that is not saved. */
+  onDirty: (dirty: boolean) => void;
 }) {
   // The attempts panel reads the same address, so one request serves both.
   const detail = useApiQuery<{ attempts: Attempt[] }>(
@@ -26,18 +33,28 @@ export function CodingProblemCode({
     { staleTime: 0 },
   );
   const attempts = detail.data?.attempts;
+  // undefined while reading, the text and its attempt while editing.
+  const [draft, setDraft] = useState<{ attemptId: number; code: string }>();
+  const latest = attempts?.[0];
+  const edited = attempts?.find((attempt) => attempt.id === draft?.attemptId) ?? latest;
+  useReportDirty(draft !== undefined && draft.code !== (edited?.code ?? ''), onDirty);
   if (!attempts) return null;
-  const [latest, ...earlier] = attempts;
-  const withCode = earlier.filter((attempt) => attempt.code !== '');
+  const withCode = attempts
+    .slice(1)
+    .filter((attempt) => attempt.code !== '' && attempt.id !== edited?.id);
   return (
     <section className="coding-code-panel" aria-label={`Answer code for ${problem.title}`}>
       <h4>Answer code</h4>
-      {latest === undefined ? (
+      {edited === undefined ? (
         <p className="status">Set a status first: the code belongs to an attempt.</p>
       ) : (
-        <LatestCode
-          key={`${latest.id}-${latest.code}`}
-          attempt={latest}
+        <AttemptCode
+          attempt={edited}
+          latest={edited.id === latest?.id}
+          draft={draft?.code}
+          onDraft={(code) =>
+            setDraft(code === undefined ? undefined : { attemptId: edited.id, code })
+          }
           title={problem.title}
           busy={busy}
           action={action}
@@ -65,21 +82,25 @@ export function CodingProblemCode({
   );
 }
 
-function LatestCode({
+function AttemptCode({
   attempt,
+  latest,
+  draft,
+  onDraft,
   title,
   busy,
   action,
   change,
 }: {
   attempt: Attempt;
+  latest: boolean;
+  draft: string | undefined;
+  onDraft: (code: string | undefined) => void;
   title: string;
   busy: boolean;
   action: string | undefined;
   change: Change;
 }) {
-  // undefined while reading, the text while editing.
-  const [draft, setDraft] = useState<string>();
   const tooLong = draft !== undefined && draft.length > codingLimits.code;
 
   const save = async (event: { preventDefault(): void }) => {
@@ -100,12 +121,14 @@ function LatestCode({
       },
       'Code saved',
     );
-    if (done) setDraft(undefined);
+    if (done) onDraft(undefined);
   };
 
   const head = (
     <p className="log-head">
-      <span className="log-date">Latest attempt {attempt.date}</span>
+      <span className="log-date">
+        {latest ? 'Latest attempt' : 'Attempt'} {attempt.date}
+      </span>
       {attempt.language && <span>{attempt.language}</span>}
     </p>
   );
@@ -123,7 +146,7 @@ function LatestCode({
           variant="outline"
           disabled={busy}
           aria-label={`${title} edit code`}
-          onClick={() => setDraft(attempt.code)}
+          onClick={() => onDraft(attempt.code)}
         >
           {attempt.code ? 'Edit code' : 'Add code'}
         </Button>
@@ -143,7 +166,7 @@ function LatestCode({
           className="coding-code-input font-mono"
           disabled={busy}
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => onDraft(event.target.value)}
         />
       </label>
       {tooLong && (
@@ -155,7 +178,7 @@ function LatestCode({
         <BusyButton busy={action === 'save-code'} type="submit" disabled={busy || tooLong}>
           Save code
         </BusyButton>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(undefined)}>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => onDraft(undefined)}>
           Cancel
         </Button>
       </div>

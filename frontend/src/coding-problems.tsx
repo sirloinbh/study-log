@@ -15,7 +15,8 @@ import { apiKey, useApiMutation } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
 import { useActionBusy } from './use-action-busy';
 
-type Notice = { kind: 'status' | 'alert'; text: string } | undefined;
+// `drawer` is the problem whose drawer the change was made in; its message shows there while it is open (#766).
+type Notice = { kind: 'status' | 'alert'; text: string; drawer?: string | undefined } | undefined;
 
 // The coding problem log (#368): the problems as tables by difficulty with the status set from the
 // row (#555), add a problem with its first attempt, and the imports.
@@ -24,6 +25,9 @@ export function CodingProblems({ today }: { today: string }) {
   // A study log made from an attempt can make a review due.
   const refreshDue = useRefreshDueReviews();
   const [notice, setNotice] = useState<Notice>(undefined);
+  // The problem whose drawer is on the page.
+  const [drawer, setDrawer] = useState<string>();
+  const inDrawer = notice?.drawer !== undefined && notice.drawer === drawer;
   const { busy, action, run } = useActionBusy();
 
   const send = useApiMutation<
@@ -37,6 +41,7 @@ export function CodingProblems({ today }: { today: string }) {
     name: string,
     request: { path: string; method: string; body?: object; headers?: Record<string, string> },
     done: string,
+    from?: string,
   ) => {
     return (
       (await run(name, async () => {
@@ -44,11 +49,11 @@ export function CodingProblems({ today }: { today: string }) {
         try {
           await send.mutateAsync(request);
           createKey.settle();
-          setNotice({ kind: 'status', text: done });
+          setNotice({ kind: 'status', text: done, drawer: from });
           return true;
         } catch (failure) {
           createKey.settle(failure);
-          setNotice({ kind: 'alert', text: (failure as RequestError).message });
+          setNotice({ kind: 'alert', text: (failure as RequestError).message, drawer: from });
           return false;
         } finally {
           await client.invalidateQueries({ queryKey: apiKey('/api/coding') });
@@ -115,7 +120,7 @@ export function CodingProblems({ today }: { today: string }) {
 
   return (
     <div className="coding">
-      <Notice notice={noticeOf(notice)} />
+      <Notice notice={inDrawer ? undefined : noticeOf(notice)} />
       <CodingGoalDay date={today} />
       <CodingGoals notify={setNotice} />
       <section className="card" aria-label="Add a problem">
@@ -158,7 +163,14 @@ export function CodingProblems({ today }: { today: string }) {
         </div>
       </section>
 
-      <CodingProblemTable today={today} busy={busy} action={action} change={change} />
+      <CodingProblemTable
+        today={today}
+        busy={busy}
+        action={action}
+        change={change}
+        notice={inDrawer ? noticeOf(notice) : undefined}
+        onDrawer={setDrawer}
+      />
     </div>
   );
 }
