@@ -1,6 +1,6 @@
 # Next steps
 
-Last updated: **2026-12-17 (Asia/Seoul)**.
+Last updated: **2026-12-30 (Asia/Seoul)**.
 
 ## What to do next
 
@@ -18,6 +18,7 @@ The agent proceeds in this order.
 7. No issue is open (checked on 2026-12-18). #577 (scope every table and query to the signed-in user) was done by PR #720 on 2026-12-17, after project-standards#1319 and #1350 were closed. #585, #686, #687, #688 and the epics #685, #586 and #578 are closed too. The user steps checked on 2026-12-06 are in [the daily note](../daily/2026-12-06.md). Register new requirements as issues.
 
 8. The 2026-12-17 two-lane run ([daily note](../daily/2026-12-17.md)) built the Glossary (epic #721, #722 and #723, PRs #725 and #724): terms and textbook notes with search, filters and related links, on the new `/glossary` page. Migration 051 adds its tables. The last deployed commit was `4cce0fb` (success, health 200). No other issue is open from this run. Try the Glossary page on the live site.
+9. The 2026-12-30 run ([daily note](../daily/2026-12-30.md)) worked through 18 cards of the agent audit (#753), PRs #812 to #829. Draft PR #805 (#769) waits for the owner. Try "Sync now" with the real Google account.
 
 ## What the user does by hand
 
