@@ -33,3 +33,7 @@ Only a study log result opened its record. The other results opened the top of a
 
 - `content-search.test.ts`, `content-search.integration.test.ts`: the address of every kind, with special characters in a title.
 - `search-target.test.tsx` (new): every kind shows its record; a second result on the open page; the question before typed text is dropped; ids that select nothing.
+
+Run locally: the two backend files against PostgreSQL 17 (10 passed, none skipped); `search-target`, `study-log-refresh`, `textbooks`, `textbook-contents`, `exercises`, `schedules`, `retrospectives`, `coding-problem-table`, `coding-problems`, `screens` and `lazy-page`; both typechecks, lint on the changed files and the frontend build. `search.test.tsx` passed in some runs and failed in others on this busy PC, when its 2-second wait for a result ran out. The same test took between 0.6 and 2.5 seconds on an unchanged `main`, and this change does not touch the dialog, so CI decides. The rest of `npm run check` is left to CI because this PC is short of memory.
+
+Real Chrome at 390x844 and 1440x900, with the built app and mock API answers: a section and an exercise picked in the search dialog are marked and in view, the second one with the page already open, and nothing scrolls sideways. After the dialog closes, the keyboard focus goes back to the search button.
