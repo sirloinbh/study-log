@@ -252,6 +252,58 @@ test(
   },
 );
 
+// #754: nobody opened the Schedules page today, so no catch-up ran before the sync.
+test('a sync on a new day moves the event of an overdue day', { skip: !url }, async (t) => {
+  const pool = await isolatedPool(url, t);
+  const google = fakeGoogle();
+  let day = '7003-01-05';
+  await withApi(
+    pool,
+    async (call) => {
+      const connect = await call('/api/calendar-sync/connect', { method: 'POST' });
+      const state = new URL(String(connect.data['url'])).searchParams.get('state')!;
+      await call(`/api/calendar-sync/callback?code=good&state=${state}`);
+      await pool.query(
+        `WITH s AS (
+           INSERT INTO schedules (title, start_date, end_date, weekday_minutes, rest_day_minutes)
+           VALUES ($1, '7003-01-05', '7003-01-08', 60, 60) RETURNING id
+         )
+         INSERT INTO schedule_items (schedule_id, item_date, original_date, target_minutes)
+         SELECT s.id, d::date, d::date, 60 FROM s, unnest(ARRAY['7003-01-05', '7003-01-08']) d`,
+        [`${marker} Overdue`],
+      );
+      await call('/api/calendar-sync/sync', { method: 'POST' });
+      const before = google.mine();
+      assert.deepEqual(
+        before.map((event) => event.date),
+        ['7003-01-05', '7003-01-08'],
+      );
+
+      day = '7003-01-07';
+      const synced = await call('/api/calendar-sync/sync', { method: 'POST' });
+      assert.deepEqual(synced.data, { created: 0, updated: 2, removed: 0 });
+      assert.deepEqual(
+        google.mine().map(({ id, date }) => [id, date]),
+        [
+          [before[0]!.id, '7003-01-07'],
+          [before[1]!.id, '7003-01-10'],
+        ],
+        'the same events, two days later, with their gap kept',
+      );
+    },
+    {
+      today: () => day,
+      googleCalendarClient: google.client,
+      calendarSettings: () => ({
+        tokenKey: key,
+        config: { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://x.test/cb' },
+      }),
+      calendarSyncDelayMs: 0,
+      scheduleCatchUp: false,
+    } as never,
+  );
+});
+
 test(
   'without the server settings the routes say so, and nothing is connected',
   { skip: !url },

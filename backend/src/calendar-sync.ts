@@ -16,6 +16,7 @@ import {
   type GoogleConfig,
   GoogleError,
 } from './google-calendar.js';
+import { catchUp } from './schedules/index.js';
 import { inTransaction } from './sql.js';
 import { HttpError } from './standard/http.js';
 import { currentUserId, runAsUser } from './user-scope.js';
@@ -150,6 +151,9 @@ export async function syncNow(
   const { config, tokenKey } = settings;
   if (!config || !tokenKey) throw new GoogleError('Google sync is not set up on the server');
   try {
+    // First: `wantedEvents` leaves out open days before today, so an overdue day not yet moved to today
+    // would lose its event (#754, rule section 4 of schedule-rules.md).
+    await catchUp(pool, today);
     const refresh = decryptToken(connection.refreshTokenEnc, tokenKey);
     const access = await client.accessToken(config, refresh);
     const { rows } = await pool.query<Mapped>(
