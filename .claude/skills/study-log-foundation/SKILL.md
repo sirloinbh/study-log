@@ -9,8 +9,8 @@ Make the way this app is developed, verified, and operated repeatable. First rea
 
 ## Baseline
 
-- The reference document is `docs/project-setup.md`. Check the current package.json, lockfiles, API and SQL, Compose, and CI, and keep what is actually implemented separate from recommendations (not adopted). Do not auto-install the whole recommendation list.
-- There is one user (the owner), and login is not a current requirement. Dates use Asia/Seoul.
+- The reference documents are `README.md` (what the app does and how to run it), `CONTRIBUTING.md` (commands, ports, layout) and `database/README.md` (migrations). `docs/project-setup.md` is only the historical record of the first setup; do not follow it. Check the current package.json, lockfiles, API and SQL, Compose, and CI, and keep what is actually implemented separate from recommendations (not adopted). Do not auto-install the whole recommendation list.
+- There is one user (the owner). On the server every `/api` route except the health check requires the shared sign-in (`backend/src/app.ts`, `backend/src/standard/auth.ts`); only the local development run goes without it. Dates use Asia/Seoul.
 - When you change or add a tool, first write down the real problem, the data impact, and how you will verify it, and install packages only after the user reconfirms.
 
 ## Steps
