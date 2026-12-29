@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { ExerciseAttempts } from './exercise-attempts';
 import { fakeApi } from './test/fake-api';
@@ -93,4 +93,32 @@ test('a failed record is announced', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not record the attempt: Exercise not found',
   );
+});
+
+test('a retry after a lost answer sends the same key, and the next attempt a new one (#770)', async () => {
+  let lost = true;
+  const api = fakeApi({
+    'GET /api/exercises/7/attempts': { body: { attempts: [] } },
+    'POST /api/exercises/7/attempts': () =>
+      lost ? { fail: 'network' } : { status: 201, body: { attempt: {} } },
+  });
+  render(<ExerciseAttempts exerciseId={7} label="#7" onDirty={() => {}} />);
+  show();
+  const correct = await screen.findByRole('button', { name: '#7 record correct' });
+  fireEvent.click(correct);
+  expect(await screen.findByText(/Could not record the attempt/)).toBeInTheDocument();
+  lost = false;
+  await waitFor(() => expect(correct).toBeEnabled());
+  fireEvent.click(correct);
+  expect(await screen.findByText('Attempt recorded')).toBeInTheDocument();
+  await waitFor(() => expect(correct).toBeEnabled());
+  fireEvent.click(correct);
+  await waitFor(() => expect(api.sent).toHaveLength(3));
+  const keys = vi
+    .mocked(fetch)
+    .mock.calls.filter(([, init]) => init?.method === 'POST')
+    .map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
 });

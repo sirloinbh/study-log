@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
+import { useCreateKey } from './create-key';
 import { DeleteConfirm } from './delete-confirm';
 import { useDiscardQuestion } from './discard-question';
 import type { ExerciseAttempt } from './exercise';
@@ -39,16 +40,24 @@ export function ExerciseAttempts({
     enabled: open,
     staleTime: 0,
   });
+  // A retry of an attempt whose answer was lost must not move the review a second step (#770).
+  const createKey = useCreateKey();
   const record = useApiMutation<unknown, 'correct' | 'wrong'>(
-    (result) => ({ path, method: 'POST', body: { result, hintUsed } }),
+    (result) => {
+      const body = { result, hintUsed };
+      return { path, method: 'POST', body, headers: createKey.headerFor(JSON.stringify(body)) };
+    },
     {
       invalidate: [key],
       onSuccess: () => {
+        createKey.settle();
         setHintUsed(false);
         setMessage({ kind: 'status', text: 'Attempt recorded' });
       },
-      onError: (error) =>
-        setMessage({ kind: 'alert', text: `Could not record the attempt: ${error.message}` }),
+      onError: (error) => {
+        createKey.settle(error);
+        setMessage({ kind: 'alert', text: `Could not record the attempt: ${error.message}` });
+      },
     },
   );
   const remove = useApiMutation<unknown, number>(

@@ -670,8 +670,9 @@ export const operations: Record<string, Operation> = {
   'POST /api/textbooks/:textbookId/contents/:contentId/exercises/bulk': {
     summary: 'Save reviewed problems with their answers into a chapter, all or nothing',
     body: ['ExerciseBulk', exerciseBulkInput],
+    headers: { 'Idempotency-Key': idempotencyKey },
     response: ['ExerciseList', exerciseListResponse],
-    status: [201, 400, 404, 413],
+    status: [201, 400, 404, 409, 413],
   },
   'PUT /api/textbooks/:textbookId/contents/:contentId/exercises/answers': {
     summary: 'Save answers matched to exercises of a chapter, all or nothing',
@@ -715,8 +716,9 @@ export const operations: Record<string, Operation> = {
     summary:
       'Record an attempt: correct or wrong, whether a hint was used, on a date (default today)',
     body: ['ExerciseAttempt', attemptInput],
+    headers: { 'Idempotency-Key': idempotencyKey },
     response: ['ExerciseAttemptSaved', exerciseAttemptOne],
-    status: [201, 400, 404],
+    status: [201, 400, 404, 409],
   },
   'POST /api/exercise-attempts/:id/feedback': {
     summary:

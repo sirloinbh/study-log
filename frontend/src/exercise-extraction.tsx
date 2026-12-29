@@ -6,6 +6,7 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
+import { useCreateKey } from './create-key';
 import { useDiscardQuestion } from './discard-question';
 import { type Exercise, exerciseLabel, exerciseLimits, matchExercise } from './exercise';
 import { FileField } from './file-field';
@@ -58,6 +59,7 @@ export function ExerciseExtraction({
   const { busy: working, action, run } = useActionBusy();
   // Saving is a plain JSON write; the screen above reloads its list after onSaved.
   const saveRows = useApiMutation<unknown, ApiRequest>((request) => request);
+  const createKey = useCreateKey();
   const busy = disabled || working;
   // Everything read is unsaved, not only what was edited: reading it again is another paid request (#808).
   const unsaved = review !== undefined && review.rows.length > 0 && reviewField;
@@ -198,9 +200,15 @@ export function ExerciseExtraction({
           path: review.kind === 'problems' ? `${url}/bulk` : `${url}/answers`,
           method: review.kind === 'problems' ? 'POST' : 'PUT',
           body,
+          // A retry of an add whose answer was lost must not store the problems twice (#770).
+          ...(review.kind === 'problems'
+            ? { headers: createKey.headerFor(JSON.stringify(body)) }
+            : {}),
         });
+        createKey.settle();
         saved = `Saved ${kept.length} ${review.kind === 'problems' ? 'problem' : 'answer'}${kept.length === 1 ? '' : 's'}`;
       } catch (failure) {
+        createKey.settle(failure);
         setNotice({ kind: 'alert', text: `Could not save: ${(failure as RequestError).message}` });
       }
     });
