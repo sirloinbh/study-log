@@ -72,6 +72,8 @@ export function StudyLogs({
   // A new entry that was typed but not saved before a reload or a closed tab (#659).
   const [restored] = useState(() => readStoredEntry(today));
   const [form, setForm] = useState<StudyLogDraft>(() => restored ?? emptyForm(today));
+  // The day a new entry was given as its date. A date that still equals it was not picked (#773).
+  const [givenDate, setGivenDate] = useState(today);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   // The unsaved new entry, restored after an edit is saved or cancelled.
   const [draft, setDraft] = useState<StudyLogDraft | undefined>(undefined);
@@ -178,7 +180,11 @@ export function StudyLogs({
         createKey.settle();
         setNotice({
           kind: 'status',
-          text: editingId === undefined ? `Saved as ${statusLabels[body.status]}` : 'Updated',
+          // The date is named when it is another day than today, so a wrong day is noticed (#773).
+          text:
+            editingId === undefined
+              ? `Saved as ${statusLabels[body.status]}${body.studyDate === today ? '' : ` for ${body.studyDate}`}`
+              : 'Updated',
         });
         // A new entry keeps its date for the next session of the same day.
         if (editingId === undefined) setForm(emptyForm(form.studyDate));
@@ -256,6 +262,13 @@ export function StudyLogs({
     editingId === undefined
       ? JSON.stringify({ ...form, studyDate: '' }) !== JSON.stringify(emptyForm(''))
       : baseline !== undefined && JSON.stringify(form) !== JSON.stringify(baseline);
+
+  // The day changed while the page was open: a new entry nobody typed in moves on with it. A picked date stays, and an
+  // entry with typed text keeps its date until it is saved or emptied.
+  if (givenDate !== today && editingId === undefined && !dirty) {
+    setGivenDate(today);
+    if (form.studyDate === givenDate) setForm({ ...form, studyDate: today });
+  }
 
   // The new entry is kept in this browser while it holds unsaved text; an edit is not (it starts from the saved log).
   useEffect(() => {

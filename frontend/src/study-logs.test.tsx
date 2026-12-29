@@ -978,3 +978,36 @@ describe('the status of a new log (#772)', () => {
     expect(field('Status').value).toBe('planned');
   });
 });
+
+describe('the date of a new log when the day changes (#773)', () => {
+  const next = '2026-10-23';
+
+  test('an untouched entry moves to the new day', () => {
+    serve();
+    const view = render(<StudyLogs today={today} />);
+    expect(field('Study date').value).toBe(today);
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe(next);
+  });
+
+  test('a picked date stays', () => {
+    serve();
+    const view = render(<StudyLogs today={today} />);
+    fill('Study date', '2026-10-20');
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe('2026-10-20');
+  });
+
+  test('typed text keeps its day; after the save the next entry is on the new day', async () => {
+    const api = serve();
+    const view = render(<StudyLogs today={today} />);
+    fill('Start', '22:00');
+    fill('End', '23:30');
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe(today);
+    submit();
+    expect(await screen.findByText(`Saved as Done for ${today}`)).toBeInTheDocument();
+    expect(methods(api, 'POST')[0]!.body).toMatchObject({ studyDate: today });
+    expect(field('Study date').value).toBe(next);
+  });
+});
