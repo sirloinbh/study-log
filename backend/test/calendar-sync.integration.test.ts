@@ -384,7 +384,14 @@ test(
 
         await plan('Third', '7003-03-01', '7003-03-05');
         broken = true;
+        const errors = t.mock.method(console, 'error', () => undefined);
         const failed = await sync(call);
+        const lines = errors.mock.calls.map((logged) => String(logged.arguments[0]));
+        errors.mock.restore();
+        assert.ok(
+          lines.some((line) => /"level":"error","event":"calendar-sync-failed"/.test(line)),
+          'the daily report counts it',
+        );
         assert.equal(failed['lastError'], 'Google is down');
         assert.equal(failed['lastSyncedAt'], second['lastSyncedAt']);
       },
