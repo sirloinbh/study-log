@@ -13,7 +13,7 @@ The Glossary and exercise forms dropped typed text at once on a tab switch, Edit
 - `textbooks.tsx`: showing another textbook asks while a problem is unsaved, because it drops the exercises card. Saving the textbook form does not switch the textbook in that case.
 - The unsaved-changes guard (Back, links, closing the tab) is mounted in the Glossary. On the Textbooks page the one guard that was there now also covers the exercise form, so two guards never ask at the same time.
 - `discard-question.tsx`: the shared question. Keep editing goes back to the form, and Discard goes to what was asked for.
-- `glossary-page.tsx`: a related entry on the other tab now takes focus once it has loaded. Before, the wait was given up before the list arrived.
+- `glossary-page.tsx`: a related entry on the other tab now takes focus once it has loaded. Before, the wait was given up before the list arrived. An entry the loaded list leaves out is tried once, so it cannot take focus later (found in review round 1).
 
 Picking another section still hides an open exercise form and brings it back, as before, so it does not ask.
 

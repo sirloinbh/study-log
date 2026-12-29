@@ -34,7 +34,7 @@ const note = entry({
   location: 'ch. 28',
 });
 
-function serve(options: { reject?: Answer } = {}) {
+function serve(options: { reject?: Answer; hidden?: { id: number } } = {}) {
   return fakeApi((request): Answer | undefined => {
     const { method, path } = request;
     if (path.startsWith('/api/textbooks'))
@@ -51,7 +51,9 @@ function serve(options: { reject?: Answer } = {}) {
     if (!path.startsWith('/api/glossary')) return undefined;
     if (method === 'GET') {
       const kind = new URL(path, 'http://x').searchParams.get('kind');
-      const entries = [mutex, note].filter((item) => item.kind === kind);
+      const entries = [mutex, note].filter(
+        (item) => item.kind === kind && item.id !== options.hidden?.id,
+      );
       return { body: { entries, total: entries.length } };
     }
     if (options.reject) return options.reject;
@@ -215,6 +217,20 @@ test('following a related link to the other kind ends the edit and focuses the e
     body: { kind: 'textbook', title: 'New note' },
   });
   expect(api.sent.some((r) => r.method === 'PUT')).toBe(false);
+});
+
+test('a related entry the list leaves out does not take focus later', async () => {
+  const options: { hidden?: { id: number } } = { hidden: { id: 2 } };
+  const api = serve(options);
+  await open();
+  press(/^Locks chapter ?\(textbook note\)$/);
+  expect(await screen.findByText('No textbook notes yet')).toBeInTheDocument();
+  delete options.hidden;
+  screen.getByLabelText('Search').focus();
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'lock' } });
+  await api.requested((r) => r.path.includes('q=lock'));
+  expect(await screen.findByRole('heading', { name: 'Locks chapter' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Search')).toHaveFocus();
 });
 
 test('a tab switch asks while the form has unsaved text', async () => {

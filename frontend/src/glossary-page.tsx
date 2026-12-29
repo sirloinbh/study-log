@@ -171,9 +171,10 @@ export function Glossary({ today }: { today: string }) {
   };
   useEffect(() => {
     if (!wantFocus || !wantsEntry || !entries) return;
+    // Tried once: an entry the loaded list leaves out must not take focus at some later time.
+    setWantFocus(undefined);
     const element = document.getElementById(wantFocus);
     if (!element) return;
-    setWantFocus(undefined);
     element.scrollIntoView?.({ block: 'center' });
     element.focus();
   }, [wantFocus, wantsEntry, entries]);
