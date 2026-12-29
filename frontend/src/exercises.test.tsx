@@ -354,13 +354,21 @@ describe('exercises', () => {
     expect(textOf(card())).not.toMatch(/Loading/);
   });
 
+  // #767: what is typed is not replaced without a question.
+  const answerWith = async (name: string) => {
+    const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+
   test('switching textbooks shows nothing of the previous one', async () => {
     const api = fakeServer(problems);
     await openBook(api);
     await press('Add problem');
     fill('Problem text', '쓰던 문제');
-    title = '미적분';
     fireEvent.click(screen.getByRole('button', { name: '미적분' }));
+    await answerWith('Discard');
+    title = '미적분';
     await expectText(/Add contents first/);
     expect(form()).toBeNull();
     expect(listed()).toEqual([]);
@@ -375,6 +383,62 @@ describe('exercises', () => {
     expect(form()).toBeNull();
     pickSection('10');
     await waitFor(() => expect(field('Problem text')).toHaveValue('쓰던 문제'));
+  });
+
+  test('Edit on another problem, Add problem and Cancel ask while the form is unsaved', async () => {
+    await openBook(fakeServer(problems));
+    await press('Problem 3 edit');
+    fill('Problem text', 'typed');
+    await press('Problem #2 edit');
+    await answerWith('Keep editing');
+    expect(field('Problem text')).toHaveValue('typed');
+    expect(field('Problem text')).toHaveFocus();
+    await press('Problem #2 edit');
+    await answerWith('Discard');
+    expect(field('Problem text')).toHaveValue('증명하라.');
+    expect(field('Problem text')).toHaveFocus();
+
+    fill('Problem text', 'typed again');
+    await press('Add problem');
+    await answerWith('Discard');
+    expect(field('Problem text')).toHaveValue('');
+
+    fill('Problem text', 'a new one');
+    await press('Close');
+    await answerWith('Keep editing');
+    expect(field('Problem text')).toHaveValue('a new one');
+    await press('Close');
+    await answerWith('Discard');
+    expect(form()).toBeNull();
+  });
+
+  test('an unchanged form is replaced and closed at once', async () => {
+    await openBook(fakeServer(problems));
+    await press('Problem 3 edit');
+    await press('Problem #2 edit');
+    expect(field('Problem text')).toHaveValue('증명하라.');
+    await press('Cancel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(form()).toBeNull();
+  });
+
+  test('showing another textbook asks while a problem is unsaved', async () => {
+    await openBook(fakeServer(problems));
+    await press('Add problem');
+    fill('Problem text', 'typed');
+    fireEvent.click(screen.getByRole('button', { name: '미적분' }));
+    await answerWith('Keep editing');
+    expect(field('Problem text')).toHaveValue('typed');
+    fireEvent.click(screen.getByRole('button', { name: '미적분' }));
+    await answerWith('Discard');
+    title = '미적분';
+    expect(card()).toBeInTheDocument();
+    expect(form()).toBeNull();
+    // The form is gone, so going back does not ask.
+    fireEvent.click(screen.getByRole('button', { name: '선형대수' }));
+    title = '선형대수';
+    await waitFor(() => expect(card()).toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('buttons and the chapter picker are locked while a change is pending', async () => {

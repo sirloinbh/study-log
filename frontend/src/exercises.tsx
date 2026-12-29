@@ -4,6 +4,7 @@ import { LoadingRegion } from './components/load-state/load-state';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { useCreateKey } from './create-key';
+import { useDiscardQuestion } from './discard-question';
 import {
   contentPath,
   emptyExerciseForm,
@@ -26,11 +27,17 @@ import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
 import { useAnswerPanel } from './use-answer-panel';
 import { useExerciseData } from './use-exercise-data';
+import { useReportDirty } from './use-report-dirty';
 
 type Notice = { kind: 'status' | 'alert'; text: string; contentId: number } | undefined;
 
-// The open editor: a new exercise (`id` undefined) or an edit of `id`.
-type Editor = { contentId: number; id?: number; form: ExerciseForm };
+// The open editor: a new exercise (`id` undefined) or an edit of `id`. `baseline` is the form as it was opened, to tell
+// unsaved changes (#767).
+type Editor = { contentId: number; id?: number; form: ExerciseForm; baseline: ExerciseForm };
+const isDirty = ({ form, baseline }: Editor) =>
+  form.number !== baseline.number ||
+  form.body !== baseline.body ||
+  form.important !== baseline.important;
 
 // Exercises of one chapter or section, picked from the textbook's contents. State is tagged with
 // its chapter, so picking another one never shows or edits the previous chapter's exercises.
@@ -41,13 +48,23 @@ export function Exercises({
   textbook,
   tree,
   treeFailed,
+  onDirty,
 }: {
   textbook: Textbook;
   tree?: ContentNode[] | undefined;
   treeFailed?: boolean;
+  /** Told whether the form holds text that is not saved. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const [chosen, setChosen] = useState<number>();
   const [editor, setEditor] = useState<Editor>();
+  // Also while another section is picked: the form is hidden then, not gone.
+  const dirty = editor !== undefined && isDirty(editor);
+  useReportDirty(dirty, onDirty);
+  const { ask, question } = useDiscardQuestion(
+    'exercise-body',
+    'The problem you are typing is not saved yet.',
+  );
   const [deleting, setDeleting] = useState<{ contentId: number; id: number }>();
   // The one exercise whose Korean translation is shown (#31).
   const [translating, setTranslating] = useState<{ contentId: number; id: number }>();
@@ -134,18 +151,15 @@ export function Exercises({
     if (contentId === undefined) return;
     setDeleting(undefined);
     setNotice(undefined);
-    setEditor({ contentId, form: emptyExerciseForm() });
+    setEditor({ contentId, form: emptyExerciseForm(), baseline: emptyExerciseForm() });
     setWantFocus('exercise-body');
   };
 
   const startEdit = (exercise: Exercise) => {
     setDeleting(undefined);
     setNotice(undefined);
-    setEditor({
-      contentId: exercise.contentId,
-      id: exercise.id,
-      form: { number: exercise.number, body: exercise.body, important: exercise.important },
-    });
+    const form = { number: exercise.number, body: exercise.body, important: exercise.important };
+    setEditor({ contentId: exercise.contentId, id: exercise.id, form, baseline: form });
     setWantFocus('exercise-body');
   };
 
@@ -169,7 +183,7 @@ export function Exercises({
           }
           say('status', 'Added');
           // Stays open, empty, for typing the next exercise.
-          setEditor({ ...open, form: emptyExerciseForm() });
+          setEditor({ ...open, form: emptyExerciseForm(), baseline: emptyExerciseForm() });
           setWantFocus('exercise-body');
         } else {
           await send.mutateAsync({
@@ -225,7 +239,11 @@ export function Exercises({
         (current) =>
           current &&
           (current.id === exercise.id
-            ? { ...current, form: { ...current.form, important } }
+            ? {
+                ...current,
+                form: { ...current.form, important },
+                baseline: { ...current.baseline, important },
+              }
             : current),
       );
     }, exercise.id);
@@ -262,10 +280,11 @@ export function Exercises({
 
   return (
     <div className="exercises">
+      {question}
       <ExerciseToolbar
         disabled={busy || exercises === undefined}
         readingOpen={readingShown}
-        onAdd={startAdd}
+        onAdd={() => ask(dirty, startAdd, 'exercise-body')}
         onToggleReading={() => setReading(readingShown ? undefined : contentId)}
       />
       {treeFailed ? (
@@ -298,7 +317,7 @@ export function Exercises({
               onSubmit={save}
               onChange={change}
               onToggleImportant={toggleImportant}
-              onClose={() => setEditor(undefined)}
+              onClose={() => ask(dirty, () => setEditor(undefined), 'exercise-heading')}
             />
           )}
           {readingShown && exercises && (
@@ -399,7 +418,7 @@ export function Exercises({
                       )
                     }
                     onMarkImportant={() => void markImportant(exercise)}
-                    onEdit={() => startEdit(exercise)}
+                    onEdit={() => ask(dirty, () => startEdit(exercise), 'exercise-body')}
                     onAskDelete={() =>
                       setDeleting({ contentId: exercise.contentId, id: exercise.id })
                     }
