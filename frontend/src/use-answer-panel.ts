@@ -50,6 +50,9 @@ export function useAnswerPanel({
     },
   );
 
+  // Whether the answer being typed differs from the saved one (#808).
+  const dirty = shown?.draft !== undefined && shown.draft !== (shown.body ?? '');
+
   // Opens the answer of an exercise, closing any other one, or closes it when it is open.
   const toggle = (exercise: { id: number; contentId: number }) => {
     clearNotice();
@@ -103,5 +106,5 @@ export function useAnswerPanel({
   };
   const startEdit = () => setAnswer((panel) => panel && { ...panel, draft: shown?.body ?? '' });
   const cancelEdit = () => setAnswer((panel) => panel && { ...panel, draft: undefined });
-  return { shown, toggle, change, save, close, startEdit, cancelEdit };
+  return { shown, dirty, toggle, change, save, close, startEdit, cancelEdit };
 }

@@ -8,6 +8,7 @@ import type { AttemptFeedback, FeedbackMode } from './exercise';
 import { FileField } from './file-field';
 import { type RequestError, requestForm } from './lib/api';
 import { useActionBusy } from './use-action-busy';
+import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 const maxBytes = 20 * 1024 * 1024;
 const modes: { mode: FeedbackMode; label: string }[] = [
@@ -28,17 +29,23 @@ export function ExerciseFeedback({
   label,
   items,
   onSaved,
+  onDirty,
 }: {
   attemptId: number;
   label: string;
   items: AttemptFeedback[];
   onSaved: () => void;
+  /** Told whether there is a typed solution that was not sent. */
+  onDirty: (field: UnsavedField) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [solution, setSolution] = useState('');
   const [file, setFile] = useState<File | undefined>();
   const [notice, setNotice] = useState<{ kind: 'status' | 'error'; text: string } | undefined>();
   const { busy, action, run } = useActionBusy();
+  const solutionId = `exercise-solution-${attemptId}`;
+  // Also while the form is closed: that hides the text and keeps it.
+  useReportDirty<UnsavedField>(solution !== '' && solutionId, onDirty);
 
   const ask = async (mode: FeedbackMode) => {
     if (!solution.trim() && !file)
@@ -93,6 +100,7 @@ export function ExerciseFeedback({
           <label>
             Your solution
             <textarea
+              id={solutionId}
               rows={4}
               maxLength={20000}
               disabled={busy}

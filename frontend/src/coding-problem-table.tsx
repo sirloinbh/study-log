@@ -32,6 +32,7 @@ import { FilterChip, FilterChipGroup } from './ui-local/filter-chip';
 import { NoFilterResults } from './ui-local/no-filter-results';
 import { setQueryParams, useQueryParam } from './ui-local/search-filters';
 import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import type { UnsavedField } from './use-report-dirty';
 
 const rowKey = (row: Pick<TableRow, 'site' | 'problemKey'>) => `${row.site}:${row.problemKey}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
@@ -148,7 +149,8 @@ export function CodingProblemTable({
   // Text typed in the drawer that is not saved. Closing the drawer or opening another problem asks first.
   const [dirtyMemo, setDirtyMemo] = useState(false);
   const [dirtyCode, setDirtyCode] = useState(false);
-  const dirty = dirtyMemo || dirtyCode;
+  const [unsavedAttempt, setUnsavedAttempt] = useState<UnsavedField>(false);
+  const dirty = dirtyMemo || dirtyCode || unsavedAttempt !== false;
   const [leaving, setLeaving] = useState<{ to: string | undefined }>();
   const drawerBody = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -159,7 +161,9 @@ export function CodingProblemTable({
     returnFocus.current =
       focused instanceof HTMLElement && drawerBody.current?.contains(focused)
         ? focused
-        : (drawerBody.current?.querySelector('textarea') ?? null);
+        : dirtyMemo || dirtyCode || unsavedAttempt === false
+          ? (drawerBody.current?.querySelector('textarea') ?? null)
+          : document.getElementById(unsavedAttempt);
     setLeaving({ to });
   };
 
@@ -390,6 +394,7 @@ export function CodingProblemTable({
                   busy={busy}
                   action={action}
                   change={changeInDrawer}
+                  onDirty={setUnsavedAttempt}
                 />
                 <ConfirmDialog
                   title="Delete this problem?"

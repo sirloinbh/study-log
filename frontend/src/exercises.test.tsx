@@ -55,6 +55,8 @@ type Options = {
   translations?: Record<number, Translation>;
   // Translating answers this error instead.
   failTranslate?: { status: number; error: string };
+  // Answers a request before the rest of the server does.
+  extra?: (request: Sent) => Answer | undefined;
 };
 
 // In-memory exercises API with the textbook list and contents. `requests` holds the exercise
@@ -76,7 +78,10 @@ function fakeServer(
   const reply = (status: number, body?: unknown): Answer => ({ status, body });
   const flat = (nodes: Tree[]): Tree[] => nodes.flatMap((n) => [n, ...flat(n.children)]);
 
-  const handle = async ({ method, path, body: sent }: Sent): Promise<Answer | undefined> => {
+  const handle = async (request: Sent): Promise<Answer | undefined> => {
+    const { method, path, body: sent } = request;
+    const extra = options.extra?.(request);
+    if (extra) return extra;
     const body = sent as Record<string, unknown> | undefined;
     if (path === '/api/textbooks') return reply(200, { textbooks: books });
     const tree = path.match(/^\/api\/textbooks\/(\d+)\/contents$/);
@@ -714,6 +719,91 @@ describe('exercise answers', () => {
     fireEvent.submit(item('Problem 3').querySelector('form')!);
     await expectListed(['Problem #1:증명하라.']);
     expect(textOf(alertEl())).toMatch(/Exercise not found/);
+  });
+});
+
+// #808: a typed answer, a typed solution and a file reading are not dropped without a question.
+describe('unsaved answer, solution and file reading', () => {
+  const answerWith = async (name: string) => {
+    const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+  const click = (name: string) => () => fireEvent.click(screen.getByRole('button', { name }));
+  const typeAnswer = async () => {
+    await press('Problem 3 show answer', () => item('Problem 3'));
+    await press('Problem 3 add answer', () => item('Problem 3'));
+    fill('Answer', 'typed');
+  };
+  const typeSolution = async () => {
+    await press('Problem 3 show attempts', () => item('Problem 3'));
+    await press('Problem 3 attempt of 2026-12-01 ask Claude', () => item('Problem 3'));
+    fill('Your solution', 'typed');
+  };
+  const readFile = async () => {
+    await press('Read from file');
+    fireEvent.change(field('PDF or photo (up to 20 MB)'), {
+      target: { files: [new File(['%PDF-1.7'], 'page.pdf', { type: 'application/pdf' })] },
+    });
+    await press('Read file');
+    await waitFor(() => field('Problem text'));
+    fill('Problem text', 'typed');
+  };
+  // One attempt on the first problem, and a file that holds one problem.
+  const attempt = { id: 5, exerciseId: 1, date: '2026-12-01', result: 'wrong', hintUsed: false };
+  const open = () =>
+    openBook(
+      fakeServer(problems, {
+        extra: ({ path }) =>
+          path === '/api/exercises/1/attempts'
+            ? { body: { attempts: [attempt] } }
+            : path.endsWith('/extract')
+              ? { body: { items: [{ number: '9', body: 'Nine', answer: null }] } }
+              : undefined,
+      }),
+    );
+  const closingTheTabAsks = () => {
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    return unload.defaultPrevented;
+  };
+  const section = () => pickSection('11');
+  const textbook = click('미적분');
+
+  test.each([
+    ['answer', 'Hide answer', typeAnswer, 'Answer', click('Problem 3 hide answer')],
+    ['answer', "another problem's answer", typeAnswer, 'Answer', click('Problem #2 show answer')],
+    ['answer', 'Cancel', typeAnswer, 'Answer', click('Cancel')],
+    ['answer', 'another section', typeAnswer, 'Answer', section],
+    ['answer', 'another textbook', typeAnswer, 'Answer', textbook],
+    ['solution', 'Hide attempts', typeSolution, 'Your solution', click('Problem 3 hide attempts')],
+    ['solution', 'another section', typeSolution, 'Your solution', section],
+    ['solution', 'another textbook', typeSolution, 'Your solution', textbook],
+    ['file reading', 'Close', readFile, 'Problem text', click('Close')],
+    ['file reading', 'Read from file', readFile, 'Problem text', click('Read from file')],
+    ['file reading', 'another section', readFile, 'Problem text', section],
+    ['file reading', 'another textbook', readFile, 'Problem text', textbook],
+  ] as const)('an unsaved %s: %s asks first', async (_, _how, type, label, leave) => {
+    await open();
+    await type();
+    expect(closingTheTabAsks()).toBe(true);
+    leave();
+    await answerWith('Keep editing');
+    expect(field(label)).toHaveValue('typed');
+    expect(field(label)).toHaveFocus();
+    leave();
+    await answerWith('Discard');
+    await waitFor(() => expect(screen.queryByLabelText(label)).toBeNull());
+    expect(closingTheTabAsks()).toBe(false);
+  });
+
+  test('an answer that is not changed closes at once', async () => {
+    await open();
+    await typeAnswer();
+    fill('Answer', '');
+    await press('Problem 3 hide answer', () => item('Problem 3'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(panels()).toHaveLength(0);
   });
 });
 

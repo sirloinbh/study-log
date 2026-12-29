@@ -69,6 +69,7 @@ export function ExerciseAnswerView({
           <Button
             type="button"
             variant="outline"
+            id="answer-edit"
             disabled={busy}
             aria-label={`${label} ${panel.body === null ? 'add answer' : 'edit answer'}`}
             onClick={onStartEdit}

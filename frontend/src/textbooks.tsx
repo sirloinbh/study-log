@@ -28,6 +28,7 @@ import {
 import { TextbookContents } from './textbook-contents';
 import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
+import type { UnsavedField } from './use-report-dirty';
 
 const textbooksKey = apiKey('/api/textbooks');
 
@@ -45,11 +46,11 @@ export function Textbooks() {
   // The textbook an edit started from, to tell unsaved changes (#675), and the Cancel confirmation.
   const [baseline, setBaseline] = useState<TextbookForm>();
   const [discarding, setDiscarding] = useState(false);
-  // Whether the exercises card holds unsaved text; showing another textbook would drop it (#767).
-  const [exerciseDirty, setExerciseDirty] = useState(false);
+  // The field of the exercises card with unsaved text; showing another textbook would drop it (#767).
+  const [exerciseUnsaved, setExerciseUnsaved] = useState<UnsavedField>(false);
   const { ask, question } = useDiscardQuestion(
     'exercise-body',
-    'The problem you are typing is not saved yet.',
+    'What you typed in the exercises is not saved yet.',
   );
   // The store link the person pasted to fill the form (#482).
   const [link, setLink] = useState('');
@@ -134,7 +135,7 @@ export function Textbooks() {
         if (editingId === undefined) setForm(emptyTextbookForm());
         else leaveEdit();
         // The saved textbook is shown, unless that would drop a problem being typed under another one.
-        if (!exerciseDirty) setSelectedId(data.textbook.id);
+        if (!exerciseUnsaved) setSelectedId(data.textbook.id);
         setConfirmingDelete(false);
         reload();
       } catch (error) {
@@ -295,7 +296,7 @@ export function Textbooks() {
               </Button>
             )}
           </div>
-          <UnsavedChangesGuard dirty={dirty || exerciseDirty} />
+          <UnsavedChangesGuard dirty={dirty || exerciseUnsaved !== false} />
         </form>
         <ConfirmDialog
           open={discarding}
@@ -337,7 +338,7 @@ export function Textbooks() {
                     aria-current={book.id === selectedId ? 'true' : undefined}
                     onClick={() =>
                       ask(
-                        exerciseDirty && book.id !== selectedId,
+                        book.id !== selectedId && exerciseUnsaved,
                         () => select(book.id),
                         // Where `select` puts focus on a phone; elsewhere it stays in the list.
                         globalThis.matchMedia?.(singleColumn).matches ? 'textbook-detail' : '',
@@ -419,7 +420,7 @@ export function Textbooks() {
             textbook={selected}
             tree={contents?.textbookId === selected.id ? contents.tree : undefined}
             treeFailed={contents?.textbookId === selected.id && contents.failed}
-            onDirty={setExerciseDirty}
+            onDirty={setExerciseUnsaved}
           />
         </section>
       )}

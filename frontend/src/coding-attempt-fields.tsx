@@ -8,10 +8,13 @@ export function AttemptFields({
   draft,
   busy,
   onChange,
+  notesId,
 }: {
   draft: AttemptDraft;
   busy: boolean;
   onChange: (change: Partial<AttemptDraft>) => void;
+  /** The id of the Notes field, for a form that puts focus back on it. */
+  notesId?: string | undefined;
 }) {
   return (
     <>
@@ -48,6 +51,7 @@ export function AttemptFields({
       <label className="wide">
         Notes
         <Input
+          id={notesId}
           maxLength={codingLimits.notes}
           disabled={busy}
           value={draft.notes}
