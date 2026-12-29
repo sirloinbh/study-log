@@ -24,6 +24,7 @@ import {
   type StudyLogForm,
 } from './study-logs-data';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
+import { contentsKey, contentsPath } from './textbook-keys';
 import { useActionBusy } from './use-action-busy';
 import { useStoredDraft } from './use-stored-draft';
 
@@ -105,8 +106,8 @@ export function StudyLogs({
   // Chapters of the selected textbook, flattened for the select. One cached list per textbook, so a
   // previous textbook's chapters never show while the new ones load.
   const chaptersQuery = useApiQuery<{ contents: ContentNode[] }>(
-    apiKey('/api/textbooks', String(form.textbookId), 'contents'),
-    `/api/textbooks/${form.textbookId}/contents`,
+    contentsKey(form.textbookId),
+    contentsPath(form.textbookId),
     { enabled: form.textbookId !== null },
   );
   const chapters = useMemo(

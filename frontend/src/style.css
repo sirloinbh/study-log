@@ -511,8 +511,8 @@
   @apply flex items-center justify-between gap-3 px-0 py-1;
 }
 
-/* Algorithm problem tables (#555): one table per tier. At phone width a row is a card of two lines
-   (number and title; tier, status, link, attempts) so the page never scrolls sideways. */
+/* Algorithm problem tables (#555): one table per tier. At phone width a row is a card of three lines
+   (number and title; tier, link, attempts; the status marks and the day) so the page never scrolls sideways (#787). */
 .coding-tier {
   @apply mb-5 last:mb-0;
 }
@@ -566,11 +566,11 @@
     @apply sr-only;
   }
   .coding-table tr:not(.coding-open) {
-    @apply grid grid-cols-[auto_auto_auto_auto_1fr] items-center gap-x-3 gap-y-1 border-b border-border py-2;
+    @apply grid grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 gap-y-1 border-b border-border py-2;
     grid-template-areas:
-      'no title title title title'
-      'tier status link attempts .'
-      'solved solved solved solved solved';
+      'no title title title'
+      'tier link attempts attempts'
+      'status status status solved';
   }
   .coding-table tr.coding-open,
   .coding-table tr.coding-open td {

@@ -40,3 +40,33 @@ test('a status set on a table row is saved as an attempt', async ({ page }) => {
     await removeProblem(page);
   }
 });
+
+// #787: the widest row, with a long tier name, a link, a date and saved code, on the narrowest phones.
+test('a rated row with a link and code fits at 360 and 375px', async ({ page }) => {
+  await removeProblem(page);
+  const made = await page.request.post('/api/coding/problems', {
+    data: {
+      site: 'other',
+      problemKey: key,
+      title,
+      url: 'https://example.com/problem',
+      level: 18,
+      attempt: { result: 'solved', code: 'print(1)' },
+    },
+  });
+  expect(made.status()).toBe(201);
+  try {
+    for (const width of [360, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/coding');
+      const row = page.getByRole('row', { name: new RegExp(title) });
+      await expect(row.getByText('Code', { exact: true })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      // Nothing of the row sticks out of it either, where a card with hidden overflow would cut it off.
+      const over = await row.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(over, `the row is wider than its card at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  } finally {
+    await removeProblem(page);
+  }
+});

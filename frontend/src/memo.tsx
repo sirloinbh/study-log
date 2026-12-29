@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { createContext, memo, useContext, useEffect, useRef } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 
 type HastNode = { type: string; tagName?: string; value?: string; children?: HastNode[] };
@@ -15,6 +15,33 @@ const singleBreaks = () => (tree: HastNode) => {
   walk(tree);
 };
 
+// The image addresses the deployed page may load: its own and the avatar hosts of `img-src` in frontend/nginx.conf.
+const imageOrigins = ['https://lh3.googleusercontent.com', 'https://avatars.githubusercontent.com'];
+const canLoad = (src: string) => {
+  try {
+    const { origin } = new URL(src, window.location.href);
+    return origin === window.location.origin || imageOrigins.includes(origin);
+  } catch {
+    return false;
+  }
+};
+
+const InLink = createContext(false);
+
+// An image the policy blocks would only show as broken, so it is a link to it instead (#788). Inside a link it is its
+// text, since a link cannot hold another one.
+function MemoImage({ src, alt }: { src?: unknown; alt?: string | undefined }) {
+  const inLink = useContext(InLink);
+  if (typeof src !== 'string' || !src) return <>{alt}</>;
+  if (canLoad(src)) return <img src={src} alt={alt ?? ''} />;
+  if (inLink) return <>{alt || src}</>;
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer">
+      {alt || src}
+    </a>
+  );
+}
+
 // These stay the same objects on every render (#776): a new component function is a new element type to React, which
 // would replace every link and drop its focus and its tabindex.
 const rehypePlugins = [singleBreaks];
@@ -24,13 +51,12 @@ const components: Components = {
   a: ({ href, children }) =>
     href ? (
       <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
+        <InLink.Provider value>{children}</InLink.Provider>
       </a>
     ) : (
       <>{children}</>
     ),
-  img: ({ src, alt }) =>
-    typeof src === 'string' && src ? <img src={src} alt={alt ?? ''} /> : <>{alt}</>,
+  img: ({ src, alt }) => <MemoImage src={src} alt={alt} />,
 };
 
 // A study log memo written in Markdown (#16). HTML in the memo is shown as text, never rendered,
