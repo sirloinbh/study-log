@@ -81,3 +81,31 @@ test('an unclamped memo keeps all its links tabbable', () => {
   render(<Memo text={'[one](https://a.example)'} />);
   expect(screen.getByRole('link', { name: 'one' })).not.toHaveAttribute('tabindex');
 });
+
+// #776: a parent that renders again, such as a list with one changed row.
+test('a memo keeps its link elements, their tabindex and the focus when the page renders again', () => {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.textContent === 'hidden' ? 120 : 10;
+  });
+  const text = '[shown](https://a.example)\n\n[hidden](https://b.example)';
+  const page = (count: number, memoText = text) => (
+    <div>
+      <p>{count}</p>
+      <Memo clamp text={memoText} />
+    </div>
+  );
+  const { rerender } = render(page(1));
+  const shown = screen.getByRole('link', { name: 'shown' });
+  shown.focus();
+  rerender(page(2));
+  expect(screen.getByRole('link', { name: 'shown' })).toBe(shown);
+  expect(shown).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'hidden' })).toHaveAttribute('tabindex', '-1');
+  // Even a changed memo keeps the links it still has.
+  rerender(page(3, `${text} more`));
+  expect(screen.getByRole('link', { name: 'shown' })).toBe(shown);
+  expect(shown).toHaveFocus();
+});
