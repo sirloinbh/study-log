@@ -103,6 +103,14 @@ const studyLogColumns = [
   'memo',
 ];
 
+// Where each chapter stands in its textbook: the positions from the top level down, so a parent comes before what is
+// under it. Ids only tell when a chapter was added (#784).
+const bookOrder = `tree AS (
+    SELECT id, ARRAY[position] AS path FROM textbook_contents WHERE parent_id IS NULL
+    UNION ALL
+    SELECT c.id, tree.path || c.position FROM textbook_contents c JOIN tree ON c.parent_id = tree.id
+  )`;
+
 export function exportRoutes(pool: Pool, today: () => string) {
   const router = Router();
   // `column` is compared with the range ends; they are left out when not given.
@@ -118,16 +126,22 @@ export function exportRoutes(pool: Pool, today: () => string) {
   router.get('/study-logs.csv', async (req, res) => {
     const { filter, params } = range('l.study_date', req.query);
     const { rows } = await pool.query(
-      `SELECT l.id, l.study_date AS date, to_char(l.start_time, 'HH24:MI') AS start,
+      `WITH RECURSIVE ${bookOrder}, finished AS (
+         SELECT f.study_log_id,
+           string_agg(trim(fc.number || ' ' || fc.title), '; ' ORDER BY tree.path) AS chapters
+         FROM study_log_contents f
+         JOIN textbook_contents fc ON fc.id = f.content_id
+         JOIN tree ON tree.id = fc.id
+         GROUP BY f.study_log_id
+       )
+       SELECT l.id, l.study_date AS date, to_char(l.start_time, 'HH24:MI') AS start,
          to_char(l.end_time, 'HH24:MI') AS "end", l.duration_minutes AS minutes, l.status,
          l.study_type AS type, t.title AS textbook, c.number AS chapter_number, c.title AS chapter,
-         (SELECT string_agg(trim(fc.number || ' ' || fc.title), '; ' ORDER BY fc.id)
-            FROM study_log_contents f JOIN textbook_contents fc ON fc.id = f.content_id
-           WHERE f.study_log_id = l.id) AS finished_chapters,
-         l.understanding, l.goal_achieved, l.memo
+         finished.chapters AS finished_chapters, l.understanding, l.goal_achieved, l.memo
        FROM study_logs l
        LEFT JOIN textbooks t ON t.id = l.textbook_id
        LEFT JOIN textbook_contents c ON c.id = l.content_id
+       LEFT JOIN finished ON finished.study_log_id = l.id
        ${filter} ORDER BY l.study_date, l.start_time, l.id`,
       params,
     );
@@ -141,13 +155,15 @@ export function exportRoutes(pool: Pool, today: () => string) {
   router.get('/exercises.md', async (req, res) => {
     const { filter, params } = range(`(e.created_at AT TIME ZONE 'Asia/Seoul')::date`, req.query);
     const { rows } = await pool.query<Exercise>(
-      `SELECT t.title AS textbook, trim(c.number || ' ' || c.title) AS chapter, e.number,
+      `WITH RECURSIVE ${bookOrder}
+       SELECT t.title AS textbook, trim(c.number || ' ' || c.title) AS chapter, e.number,
          e.body, e.important, a.body AS answer
        FROM exercises e
        JOIN textbooks t ON t.id = e.textbook_id
        JOIN textbook_contents c ON c.id = e.content_id
+       JOIN tree ON tree.id = c.id
        LEFT JOIN exercise_answers a ON a.exercise_id = e.id
-       ${filter} ORDER BY t.id, c.id, e.id`,
+       ${filter} ORDER BY t.id, tree.path, e.id`,
       params,
     );
     download(res, 'text/markdown', `exercises-${today()}.md`, exercisesMarkdown(rows));
