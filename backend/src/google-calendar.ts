@@ -20,7 +20,15 @@ export type GoogleCalendarClient = {
   accessToken: (config: GoogleConfig, refreshToken: string) => Promise<string>;
   revoke: (refreshToken: string) => Promise<void>;
   createCalendar: (access: string, name: string) => Promise<string>;
-  insertEvent: (access: string, calendarId: string, event: CalendarEvent) => Promise<string>;
+  // The caller chooses the id. False: the calendar already has, or had, an event with this id.
+  insertEvent: (
+    access: string,
+    calendarId: string,
+    eventId: string,
+    event: CalendarEvent,
+  ) => Promise<boolean>;
+  // False for a deleted event. Google keeps the id of a deleted event in use for a while.
+  eventExists: (access: string, calendarId: string, eventId: string) => Promise<boolean>;
   // 'missing' resolves to false: the event is gone in Google.
   updateEvent: (
     access: string,
@@ -153,18 +161,26 @@ export function googleCalendarClient(fetchImpl: typeof fetch = fetch): GoogleCal
         throw new GoogleError('Google sent an answer this app cannot read');
       return id;
     },
-    insertEvent: async (access, calendarId, event) => {
+    insertEvent: async (access, calendarId, eventId, event) => {
       const response = await api(
         access,
         'POST',
         `/calendars/${encodeURIComponent(calendarId)}/events`,
-        eventBody(event),
+        { id: eventId, ...eventBody(event) },
       );
+      if (response.status === 409) return false;
       if (!response.ok) throw failed(response);
-      const id = (await json(response))['id'];
-      if (typeof id !== 'string' || !id)
-        throw new GoogleError('Google sent an answer this app cannot read');
-      return id;
+      return true;
+    },
+    eventExists: async (access, calendarId, eventId) => {
+      const response = await api(
+        access,
+        'GET',
+        `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+      );
+      if (response.status === 404 || response.status === 410) return false;
+      if (!response.ok) throw failed(response);
+      return (await json(response))['status'] !== 'cancelled';
     },
     updateEvent: async (access, calendarId, eventId, event) => {
       const response = await api(

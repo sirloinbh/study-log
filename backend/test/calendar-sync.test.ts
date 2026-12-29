@@ -9,8 +9,8 @@ import {
   makeState,
   parseKey,
 } from '../src/calendar-crypto.js';
-import { eachOf, settingsFromEnv } from '../src/calendar-sync.js';
-import { planSync } from '../src/calendar-sync-plan.js';
+import { createEvent, eachOf, settingsFromEnv } from '../src/calendar-sync.js';
+import { eventIdFor, planSync } from '../src/calendar-sync-plan.js';
 import { googleCalendarClient, GoogleError } from '../src/google-calendar.js';
 
 const key = randomBytes(32);
@@ -150,23 +150,24 @@ test('the client exchanges a code, refreshes access and makes a calendar with al
         call.body?.includes('authorization_code') ? { refresh_token: 'R' } : { access_token: 'A' },
       );
     if (call.url.endsWith('/calendars')) return ok({ id: 'cal@group' });
-    return ok({ id: 'ev1' });
+    return ok({});
   });
   assert.equal(await client.exchangeCode(config, 'code'), 'R');
   assert.equal(await client.accessToken(config, 'R'), 'A');
   assert.equal(await client.createCalendar('A', 'Study log'), 'cal@group');
   assert.equal(
-    await client.insertEvent('A', 'cal@group', {
+    await client.insertEvent('A', 'cal@group', 'ev100', {
       ...event,
       summary: 'Read (1 h)',
       date: '2026-11-30',
     }),
-    'ev1',
+    true,
   );
   const sent = calls.at(-1)!;
   assert.equal(sent.url, 'https://www.googleapis.com/calendar/v3/calendars/cal%40group/events');
   assert.equal(sent.auth, 'Bearer A');
-  const body = JSON.parse(sent.body!) as { start: object; end: object };
+  const body = JSON.parse(sent.body!) as { id: string; start: object; end: object };
+  assert.equal(body.id, 'ev100');
   assert.deepEqual(body.start, { date: '2026-11-30' });
   assert.deepEqual(body.end, { date: '2026-12-01' }, 'the end of an all-day event is the next day');
   assert.equal((JSON.parse(calls[2]!.body!) as { timeZone: string }).timeZone, 'Asia/Seoul');
@@ -176,7 +177,50 @@ test('updating or deleting an event that is gone in Google is not a failure', as
   const { client } = stub(() => ok({ error: {} }, 404));
   assert.equal(await client.updateEvent('A', 'c', 'e', event), false);
   await client.deleteEvent('A', 'c', 'e');
-  await assert.rejects(client.insertEvent('A', 'c', event), { kind: 'missing' });
+  assert.equal(await client.eventExists('A', 'c', 'e'), false);
+  await assert.rejects(client.insertEvent('A', 'c', 'e', event), { kind: 'missing' });
+});
+
+const item = {
+  source: 'schedule_item',
+  sourceId: 7,
+  date: '2026-11-30',
+  summary: 'Read (1 h)',
+} as const;
+
+test('an event id is the same on every try and differs per calendar, item and generation', () => {
+  const id = eventIdFor('c', item, 0);
+  assert.equal(id, eventIdFor('c', { ...item }, 0));
+  assert.match(id, /^[a-v0-9]{5,1024}$/, 'the characters and length Google allows');
+  const others = [
+    eventIdFor('d', item, 0),
+    eventIdFor('c', { ...item, source: 'review' }, 0),
+    eventIdFor('c', { ...item, sourceId: 8 }, 0),
+    eventIdFor('c', item, 1),
+  ];
+  assert.equal(new Set([id, ...others]).size, 5);
+});
+
+test('409 on an insert updates the event that is there, or takes the next id when it was deleted', async () => {
+  const [first, second] = [eventIdFor('c', item, 0), eventIdFor('c', item, 1)];
+  const run = async (status: 'confirmed' | 'cancelled') => {
+    const { client, calls } = stub((call) => {
+      if (call.method === 'POST')
+        return ok({}, (JSON.parse(call.body!) as { id: string }).id === first ? 409 : 200);
+      return ok({ status });
+    });
+    const id = await createEvent(client, 'A', 'c', item);
+    return { id, methods: calls.map((call) => call.method) };
+  };
+  assert.deepEqual(await run('confirmed'), { id: first, methods: ['POST', 'GET', 'PUT'] });
+  assert.deepEqual(await run('cancelled'), { id: second, methods: ['POST', 'GET', 'POST'] });
+});
+
+test('an insert Google keeps refusing ends with an error', async () => {
+  const { client } = stub((call) =>
+    ok({ status: 'cancelled' }, call.method === 'POST' ? 409 : 200),
+  );
+  await assert.rejects(createEvent(client, 'A', 'c', item), GoogleError);
 });
 
 test('a refused refresh token asks to connect again, without showing any token', async () => {
