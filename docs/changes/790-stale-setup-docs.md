@@ -18,3 +18,7 @@ Agents follow the project skills, and these still described the first setup: Pla
 ## Verification
 
 `npm run skills:sync`, `npm run test:skills`, the format check of the changed files, the standards check and a check that every relative link in them exists passed. No app code changed, so no app test was added.
+
+## Follow-up
+
+The standards sync in PR #830 corrected the "no login" line of `AGENTS.md`, so `AGENTS.project.md` no longer quotes it. It says only what differs here: the owner alone is let in until the database role is subject to row-level security. Only text changed; the format and standards checks passed.
