@@ -379,6 +379,8 @@ test('an unsaved new entry survives a reload, and saving clears it (#659)', asyn
   fill('Memo', '미적분 3장');
   fill('Start', '09:00');
   fill('End', '10:00');
+  // The page is closed right after the typing (#776).
+  fireEvent(window, new Event('pagehide'));
   expect(window.localStorage.getItem('study-log:draft:study-log-entry')).toContain('미적분 3장');
   // A reload is a fresh render: the entry comes back with a note.
   cleanup();

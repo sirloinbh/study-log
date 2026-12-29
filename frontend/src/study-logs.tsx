@@ -7,7 +7,7 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import { useCreateKey } from './create-key';
 import { useDiscardQuestion } from './discard-question';
-import { clearDraft, readDraft, writeDraft } from './draft-storage';
+import { readDraft } from './draft-storage';
 import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiMutation, useApiQuery } from './lib/query';
@@ -25,6 +25,7 @@ import {
 } from './study-logs-data';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
+import { useStoredDraft } from './use-stored-draft';
 
 const entryDraft = 'study-log-entry';
 
@@ -271,11 +272,7 @@ export function StudyLogs({
   }
 
   // The new entry is kept in this browser while it holds unsaved text; an edit is not (it starts from the saved log).
-  useEffect(() => {
-    if (editingId !== undefined) return;
-    if (dirty) writeDraft(entryDraft, form);
-    else clearDraft(entryDraft);
-  }, [dirty, form, editingId]);
+  useStoredDraft(entryDraft, dirty ? form : undefined, editingId === undefined);
 
   // A log that cannot be loaded gets no form: saving it would add a new log under an edit address.
   if (loadFailure) {
