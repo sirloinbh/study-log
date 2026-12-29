@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { addDays } from './components/period-nav/periods';
@@ -156,7 +157,7 @@ export function Retrospectives({ today }: { today: string }) {
   };
 
   // A draft from Claude (#362) fills the editor and saves nothing. The call can take minutes, so it
-  // waits longer than the usual 30 seconds (the server gives up at 4).
+  // waits longer than the usual 30 seconds.
   const [replacing, setReplacing] = useState(false);
   const draftWithClaude = async () => {
     if (!period || !draftKey) return;
@@ -165,7 +166,7 @@ export function Retrospectives({ today }: { today: string }) {
       try {
         const result = await requestJson<{ draft: string }>(
           `/api/retrospectives/${period.kind}/${period.from}/draft`,
-          { method: 'POST', body: {}, timeoutMs: 270_000 },
+          { method: 'POST', body: {}, timeoutMs: claudeTimeoutMs },
         );
         putDraft(draftKey, result.draft);
         setNotice({ kind: 'status', text: 'Draft ready. Edit it, then save' });

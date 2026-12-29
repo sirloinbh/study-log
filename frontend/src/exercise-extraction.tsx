@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
@@ -66,6 +67,7 @@ export function ExerciseExtraction({
         form.append('file', file);
         const { items } = await requestForm<{ items: Item[] }>(`${url}/extract`, form, {
           headers: { 'x-requested-with': 'study-log' },
+          timeoutMs: claudeTimeoutMs,
         });
         setReview(
           kind === 'problems'
