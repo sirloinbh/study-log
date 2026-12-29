@@ -14,6 +14,8 @@ It uses `DATABASE_URL`. It reads the value from `.env` at the repository root, b
 - If you edit or delete a file that was already applied, the tool refuses to run. Write the change as a new numbered file.
 - A DB without records (one where files were applied by hand before this table existed, or one set up before the runner existed) runs all files once more on the first run. This is safe because every migration is safe to re-run under the rule below.
 
+Migrations 049 and 050 give the rows that exist to their owner. A database that already holds rows from before them needs the owner's id first, once: `ALTER DATABASE study SET app.owner_id = '<shared-auth user id>'`, then a new connection. Without it these two files stop and change nothing. An empty database does not need it.
+
 When you must apply a file in the container by hand, use `psql -f`. A file applied this way leaves no record, so it runs again on the next run. Do not pipe it through PowerShell, as in `Get-Content … | docker compose exec … psql`. Windows PowerShell 5.1 sends ASCII to external programs, so Korean text turns into `?`.
 
 Rule: write every migration so it is safe to re-run. Reserve the number when you start a parallel branch. Keep the meaning of existing data, and leave values you could not confirm as NULL. For Korean literals in SQL, prefer the `U&'\XXXX'` escape.
