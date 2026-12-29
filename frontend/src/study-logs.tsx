@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
+import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import { useCreateKey } from './create-key';
+import { useDiscardQuestion } from './discard-question';
 import { clearDraft, readDraft, writeDraft } from './draft-storage';
 import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
@@ -69,6 +71,13 @@ export function StudyLogs({
   // Cancel on an edit with unsaved changes asks first (#661).
   const [discarding, setDiscarding] = useState(false);
   const [baseline, setBaseline] = useState<StudyLogForm | undefined>(undefined);
+  // The version of the log an edit started from, and whether a save was refused because the log has a newer one (#768).
+  const [opened, setOpened] = useState<string | undefined>(undefined);
+  const [outdated, setOutdated] = useState(false);
+  const { ask, question } = useDiscardQuestion(
+    'study-log-date',
+    'Loading the saved study log replaces what you typed here. Copy it first if you need it.',
+  );
   const [notice, setNotice] = useState<Notice>(() =>
     restored ? { kind: 'status', text: 'Restored the entry you did not save' } : undefined,
   );
@@ -102,15 +111,16 @@ export function StudyLogs({
   const queryClient = useQueryClient();
 
   const createKey = useCreateKey();
-  const saveLog = useApiMutation<unknown, { id?: number | undefined; body: StudyLogForm }>(
-    ({ id, body }) => ({
-      path: id === undefined ? '/api/study-logs' : `/api/study-logs/${id}`,
-      method: id === undefined ? 'POST' : 'PUT',
-      body,
-      // A retry of an add whose answer was lost must not save the log twice.
-      ...(id === undefined ? { headers: createKey.headerFor(JSON.stringify(body)) } : {}),
-    }),
-  );
+  const saveLog = useApiMutation<
+    unknown,
+    { id?: number | undefined; body: StudyLogForm & { version?: string | undefined } }
+  >(({ id, body }) => ({
+    path: id === undefined ? '/api/study-logs' : `/api/study-logs/${id}`,
+    method: id === undefined ? 'POST' : 'PUT',
+    body,
+    // A retry of an add whose answer was lost must not save the log twice.
+    ...(id === undefined ? { headers: createKey.headerFor(JSON.stringify(body)) } : {}),
+  }));
 
   // A change to the form takes back what was said about the last try.
   const patch = (changes: Partial<StudyLogForm>) => {
@@ -122,6 +132,7 @@ export function StudyLogs({
     setForm(draft ?? emptyForm(today));
     setDraft(undefined);
     setEditingId(undefined);
+    setOutdated(false);
     onEditEnd?.(saved);
   };
 
@@ -130,6 +141,7 @@ export function StudyLogs({
     setNotice({ kind: 'alert', text: error.message });
     // The log may have been deleted elsewhere; show the server's current list. Only a 404 on the
     // log being edited ends the edit, so unsaved changes to another log survive.
+    if (error.status === 409 && id !== undefined) setOutdated(true);
     if (error.status === 404 && id !== undefined && id === editingId) leaveEdit();
     reloadAll();
   };
@@ -138,7 +150,10 @@ export function StudyLogs({
     event.preventDefault();
     await run('save', async () => {
       try {
-        const answer = await saveLog.mutateAsync({ id: editingId, body: form });
+        const answer = await saveLog.mutateAsync({
+          id: editingId,
+          body: editingId === undefined ? form : { ...form, version: opened },
+        });
         // The cached copy of an edited log is the saved one from here on, not the one before the edit (#764).
         if (editingId !== undefined) queryClient.setQueryData(studyLogKey(editingId), answer);
         createKey.settle();
@@ -176,6 +191,8 @@ export function StudyLogs({
       goalAchieved: log.goalAchieved,
       studyType: log.studyType,
     };
+    setOpened(log.version);
+    setOutdated(false);
     setBaseline(loaded);
     setForm(loaded);
     document.getElementById('study-log-date')?.focus?.();
@@ -204,6 +221,13 @@ export function StudyLogs({
     // `edit` only reads state that is current when a log arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, loadedLog]);
+  const reloadLog = () =>
+    run('reload', async () => {
+      const read = await target.refetch();
+      if (read.data && !read.error) edit(read.data.studyLog);
+      else
+        setNotice({ kind: 'alert', text: read.error?.message ?? 'Could not load the study log' });
+    });
   // A later refresh that fails does not take away a form that is already being edited.
   const loadFailure = editId !== undefined && editingId !== editId ? target.error : null;
 
@@ -263,7 +287,19 @@ export function StudyLogs({
           cancelLabel="Keep editing"
           onConfirm={() => leaveEdit()}
         />
+        {question}
         <Notice notice={noticeOf(notice)} />
+        {outdated && (
+          <BusyButton
+            busy={action === 'reload'}
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => ask(dirty, () => void reloadLog(), 'study-log-date')}
+          >
+            Load the saved study log
+          </BusyButton>
+        )}
       </section>
     </div>
   );

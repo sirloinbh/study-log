@@ -191,6 +191,7 @@ export const tools = [
         id: studyLogId,
         add: text,
         label: 'study log',
+        touch: true,
       });
       const summary = { addedCharacters: done.added, memoLength: done.length };
       return { result: { studyLogId: done.id, ...summary }, entityId: done.id, after: summary };

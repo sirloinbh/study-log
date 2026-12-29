@@ -102,6 +102,14 @@ export const studyLogInput = z
     path: ['finishedContentIds'],
   });
 
+// `version` is the one the form was opened with. A save without it is not checked: a page loaded before #768 sends none.
+export const studyLogUpdateInput = studyLogInput.safeExtend({
+  version: z
+    .string({ error: 'The study log version is invalid' })
+    .regex(/^\d{1,20}$/, 'The study log version is invalid')
+    .optional(),
+});
+
 // ?date for one day in time order; otherwise the most recent logs, narrowed by ?textbookId, ?q
 // (memo, any case) and ?from/?to (#18). Every given condition applies.
 export const studyLogListQuery = z
@@ -130,6 +138,10 @@ export const studyLogListQuery = z
     error: 'The start date cannot be after the end date',
   });
 
+// Changes with every write of a log (#768). Microseconds as text: a JavaScript date would lose the last three digits.
+const version = (table: string) =>
+  `(extract(epoch FROM ${table}.updated_at) * 1000000)::bigint::text`;
+
 // `source` is study_logs or a CTE of written rows; the textbook and chapter names come along so
 // the list can show them without more requests.
 const select = (source: string) => `SELECT l.id, l.study_date AS "studyDate",
@@ -138,7 +150,7 @@ const select = (source: string) => `SELECT l.id, l.study_date AS "studyDate",
   l.textbook_id AS "textbookId", t.title AS "textbookTitle",
   l.content_id AS "contentId", c.number AS "contentNumber", c.title AS "contentTitle",
   l.understanding, l.goal_achieved AS "goalAchieved",
-  l.study_type AS "studyType",
+  l.study_type AS "studyType", ${version('l')} AS version,
   COALESCE((SELECT array_agg(f.content_id::float8 ORDER BY f.content_id)
     FROM study_log_contents f WHERE f.study_log_id = l.id), '{}') AS "finishedContentIds"
   FROM ${source} l
@@ -299,23 +311,30 @@ export function studyLogRoutes(pool: Pool) {
 
   router.put('/:id', async (req, res) => {
     const id = parseId(req.params.id, 'study log');
-    const log = studyLogInput.parse(req.body);
+    const { version: opened, ...log } = studyLogUpdateInput.parse(req.body);
     const result = await write(() =>
       inTransaction(pool, async (client) => {
         // The lock keeps two saves of one log from both acting on the same earlier status.
-        const before = await client.query<{ status: string; studyDate: string }>(
-          'SELECT status, study_date AS "studyDate" FROM study_logs WHERE id = $1 FOR UPDATE',
+        const before = await client.query<{ status: string; studyDate: string; version: string }>(
+          `SELECT status, study_date AS "studyDate", ${version('study_logs')} AS version
+           FROM study_logs WHERE id = $1 FOR UPDATE`,
           [id],
         );
         const previous = before.rows[0];
         if (!previous) return undefined;
+        // A form opened before another change would write the old memo back over it (#768).
+        if (opened !== undefined && opened !== previous.version)
+          throw new HttpError(
+            409,
+            'This study log was changed elsewhere after you opened it. Nothing was saved',
+          );
         await checkReferences(client, log);
         await client.query(
           `WITH saved AS (
              UPDATE study_logs SET study_date = $2, start_time = $3, end_time = $4,
                duration_minutes = $5, memo = $6, status = $7, textbook_id = $8, content_id = $9,
                understanding = $10, goal_achieved = $11, study_type = $12,
-               updated_at = now()
+               updated_at = clock_timestamp()
              WHERE id = $1 RETURNING *)
            ${select('saved')}`,
           [

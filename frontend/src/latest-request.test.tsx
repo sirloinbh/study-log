@@ -30,6 +30,7 @@ const log = (id: number, memo: string): StudyLog => ({
   understanding: null,
   goalAchieved: null,
   studyType: 'new',
+  version: '1',
 });
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
