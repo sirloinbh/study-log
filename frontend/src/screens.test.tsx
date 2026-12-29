@@ -90,7 +90,7 @@ describe('study logs', () => {
     fill('Start', '13:00');
     fill('End', '14:00');
     fireEvent.submit(document.querySelector('form')!);
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(await screen.findByText(/^Saved as/)).toBeInTheDocument();
     expect(sent[0]).toMatchObject({
       method: 'POST',
       path: '/api/study-logs',

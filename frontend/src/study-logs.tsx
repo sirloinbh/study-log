@@ -15,14 +15,21 @@ import { useRefreshDueReviews } from './review-keys';
 import { StudyStreak } from './study-goal';
 import { StudyLogFormView } from './study-log-form';
 import { studyLogKey, useRefreshStudyLogs } from './study-log-keys';
-import { emptyForm, type StudyLog, type StudyLogForm } from './study-logs-data';
+import {
+  emptyForm,
+  statusFor,
+  statusLabels,
+  type StudyLog,
+  type StudyLogDraft,
+  type StudyLogForm,
+} from './study-logs-data';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
 
 const entryDraft = 'study-log-entry';
 
 // The stored new entry, kept only when every field has the right type, so a stale or edited value cannot break the screen.
-function readStoredEntry(today: string): StudyLogForm | undefined {
+function readStoredEntry(today: string): StudyLogDraft | undefined {
   const value = readDraft(entryDraft);
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as Record<string, unknown>;
@@ -35,13 +42,14 @@ function readStoredEntry(today: string): StudyLogForm | undefined {
     text('memo') &&
     text('status') &&
     text('studyType') &&
+    (v['statusByHand'] === undefined || typeof v['statusByHand'] === 'boolean') &&
     orNumber('textbookId') &&
     orNumber('contentId') &&
     orNumber('understanding') &&
     (v['goalAchieved'] === null || typeof v['goalAchieved'] === 'boolean') &&
     Array.isArray(v['finishedContentIds']) &&
     v['finishedContentIds'].every((id) => typeof id === 'number');
-  return ok ? { ...emptyForm(today), ...(v as unknown as StudyLogForm) } : undefined;
+  return ok ? { ...emptyForm(today), ...(v as unknown as StudyLogDraft) } : undefined;
 }
 
 type Notice = { kind: 'status' | 'alert'; text: string } | undefined;
@@ -63,14 +71,14 @@ export function StudyLogs({
   const refreshDue = useRefreshDueReviews();
   // A new entry that was typed but not saved before a reload or a closed tab (#659).
   const [restored] = useState(() => readStoredEntry(today));
-  const [form, setForm] = useState<StudyLogForm>(() => restored ?? emptyForm(today));
+  const [form, setForm] = useState<StudyLogDraft>(() => restored ?? emptyForm(today));
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   // The unsaved new entry, restored after an edit is saved or cancelled.
-  const [draft, setDraft] = useState<StudyLogForm | undefined>(undefined);
+  const [draft, setDraft] = useState<StudyLogDraft | undefined>(undefined);
   // The saved log an edit started from, to tell whether the form holds changes not saved yet (#588).
   // Cancel on an edit with unsaved changes asks first (#661).
   const [discarding, setDiscarding] = useState(false);
-  const [baseline, setBaseline] = useState<StudyLogForm | undefined>(undefined);
+  const [baseline, setBaseline] = useState<StudyLogDraft | undefined>(undefined);
   // The version of the log an edit started from, and whether a save was refused because the log has a newer one (#768).
   const [opened, setOpened] = useState<string | undefined>(undefined);
   const [outdated, setOutdated] = useState(false);
@@ -122,10 +130,20 @@ export function StudyLogs({
     ...(id === undefined ? { headers: createKey.headerFor(JSON.stringify(body)) } : {}),
   }));
 
+  // The form as it is shown and saved: with the status that follows the date and time until one is chosen (#772).
+  const filled = (): StudyLogForm => {
+    const { statusByHand, ...rest } = form;
+    return statusByHand ? rest : { ...rest, status: statusFor(rest) };
+  };
+
   // A change to the form takes back what was said about the last try.
   const patch = (changes: Partial<StudyLogForm>) => {
     setNotice(undefined);
-    setForm((current) => ({ ...current, ...changes }));
+    setForm((current) => ({
+      ...current,
+      ...changes,
+      ...(changes.status === undefined ? {} : { statusByHand: true }),
+    }));
   };
 
   const leaveEdit = (saved?: string) => {
@@ -148,18 +166,19 @@ export function StudyLogs({
 
   const save = async (event: { preventDefault(): void }) => {
     event.preventDefault();
+    const body = filled();
     await run('save', async () => {
       try {
         const answer = await saveLog.mutateAsync({
           id: editingId,
-          body: editingId === undefined ? form : { ...form, version: opened },
+          body: editingId === undefined ? body : { ...body, version: opened },
         });
         // The cached copy of an edited log is the saved one from here on, not the one before the edit (#764).
         if (editingId !== undefined) queryClient.setQueryData(studyLogKey(editingId), answer);
         createKey.settle();
         setNotice({
           kind: 'status',
-          text: editingId === undefined ? 'Saved' : 'Updated',
+          text: editingId === undefined ? `Saved as ${statusLabels[body.status]}` : 'Updated',
         });
         // A new entry keeps its date for the next session of the same day.
         if (editingId === undefined) setForm(emptyForm(form.studyDate));
@@ -178,7 +197,7 @@ export function StudyLogs({
     if (editingId === undefined) setDraft(form);
     setEditingId(log.id);
     setNotice(undefined);
-    const loaded: StudyLogForm = {
+    const loaded: StudyLogDraft = {
       studyDate: log.studyDate,
       startTime: log.startTime,
       endTime: log.endTime,
@@ -190,6 +209,7 @@ export function StudyLogs({
       understanding: log.understanding,
       goalAchieved: log.goalAchieved,
       studyType: log.studyType,
+      statusByHand: true,
     };
     setOpened(log.version);
     setOutdated(false);
@@ -267,7 +287,7 @@ export function StudyLogs({
       <section className="card">
         <h2>{editingId === undefined ? 'Add a study log' : 'Edit the study log'}</h2>
         <StudyLogFormView
-          form={form}
+          form={filled()}
           editing={editingId !== undefined}
           textbooks={textbooks}
           chapters={chapters}
