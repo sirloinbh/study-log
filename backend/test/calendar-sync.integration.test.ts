@@ -39,7 +39,8 @@ async function sync(call: Call) {
 function fakeGoogle() {
   const events = new Map<string, CalendarEvent>();
   const log: string[] = [];
-  let next = 0;
+  // Google keeps the id of a deleted event in use.
+  const deleted = new Set<string>();
   const client: GoogleCalendarClient = {
     authUrl: (_config, state) => `https://accounts.example/auth?state=${state}`,
     exchangeCode: async (_config, code) => {
@@ -52,12 +53,14 @@ function fakeGoogle() {
     },
     revoke: async () => void log.push('revoke'),
     createCalendar: async () => 'calendar-1',
-    insertEvent: async (_access, _calendar, event) => {
-      const id = `e${++next}`;
+    insertEvent: async (_access, _calendar, id, event) => {
+      assert.match(id, /^[a-v0-9]{5,1024}$/, 'an id Google accepts');
+      if (events.has(id) || deleted.has(id)) return false;
       events.set(id, event);
       log.push('insert');
-      return id;
+      return true;
     },
+    eventExists: async (_access, _calendar, id) => events.has(id),
     updateEvent: async (_access, _calendar, id, event) => {
       if (!events.has(id)) return false;
       events.set(id, event);
@@ -66,6 +69,7 @@ function fakeGoogle() {
     },
     deleteEvent: async (_access, _calendar, id) => {
       events.delete(id);
+      deleted.add(id);
       log.push('delete');
     },
   };
@@ -408,6 +412,75 @@ test(
     );
   },
 );
+
+// #782: Google stored the event, but its answer never arrived or the API stopped before saving it.
+test('a lost insert answer leaves one event and one saved row', { skip: !url }, async (t) => {
+  const pool = await isolatedPool(url, t);
+  const google = fakeGoogle();
+  let lose = true;
+  const insertEvent: GoogleCalendarClient['insertEvent'] = async (...args) => {
+    const made = await google.client.insertEvent(...args);
+    if (lose) throw new GoogleError('Could not reach Google. Try again in a moment');
+    return made;
+  };
+  const saved = async () =>
+    (await pool.query<{ id: string }>('SELECT event_id AS id FROM calendar_events')).rows.map(
+      (row) => row.id,
+    );
+  await withApi(
+    pool,
+    async (call) => {
+      await pool.query(
+        `WITH s AS (
+           INSERT INTO schedules (title, start_date, end_date, weekday_minutes, rest_day_minutes)
+           VALUES ($1, '7003-01-05', '7003-01-05', 60, 60) RETURNING id
+         )
+         INSERT INTO schedule_items (schedule_id, item_date, original_date, target_minutes)
+         SELECT id, '7003-01-05', '7003-01-05', 60 FROM s`,
+        [`${marker} Lost`],
+      );
+      const connect = await call('/api/calendar-sync/connect', { method: 'POST' });
+      const state = new URL(String(connect.data['url'])).searchParams.get('state')!;
+      const errors = t.mock.method(console, 'error', () => undefined);
+      await call(`/api/calendar-sync/callback?code=good&state=${state}`);
+      assert.match(String((await ended(call))['lastError']), /Could not reach Google/);
+      errors.mock.restore();
+      const [first] = google.mine();
+      assert.ok(first, 'Google has the event');
+      assert.deepEqual(await saved(), [], 'and the app does not know it');
+
+      // The day moved in the meantime: the event found again gets the new date.
+      lose = false;
+      await pool.query(`UPDATE schedule_items SET item_date = '7003-01-06'`);
+      assert.equal((await sync(call))['lastError'], null);
+      assert.deepEqual(
+        google.mine().map(({ id, date }) => [id, date]),
+        [[first.id, '7003-01-06']],
+      );
+      assert.deepEqual(await saved(), [first.id]);
+
+      // Deleted by hand in Google, then moved: a new event under a new id, still only one.
+      await google.client.deleteEvent('', '', first.id);
+      await pool.query(`UPDATE schedule_items SET item_date = '7003-01-07'`);
+      await sync(call);
+      const [again, ...others] = google.mine();
+      assert.equal(others.length, 0);
+      assert.equal(again?.date, '7003-01-07');
+      assert.notEqual(again?.id, first.id);
+      assert.deepEqual(await saved(), [again?.id]);
+    },
+    {
+      today: () => today,
+      googleCalendarClient: { ...google.client, insertEvent },
+      calendarSettings: () => ({
+        tokenKey: key,
+        config: { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://x.test/cb' },
+      }),
+      calendarSyncDelayMs: 0,
+      scheduleCatchUp: false,
+    } as never,
+  );
+});
 
 test(
   'without the server settings the routes say so, and nothing is connected',

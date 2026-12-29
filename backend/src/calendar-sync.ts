@@ -9,7 +9,7 @@ import type { Pool } from 'pg';
 
 import { auditChange } from './audit-log.js';
 import { checkState, decryptToken, encryptToken, makeState, parseKey } from './calendar-crypto.js';
-import { type Mapped, planSync, type Wanted } from './calendar-sync-plan.js';
+import { eventIdFor, type Mapped, planSync, type Wanted } from './calendar-sync-plan.js';
 import {
   type CalendarEvent,
   type GoogleCalendarClient,
@@ -160,6 +160,31 @@ export async function eachOf<T>(items: T[], work: (item: T) => Promise<void>, li
   if (failures.length > 0) throw failures[0];
 }
 
+// How many events of one item may have been deleted in Google before the sync gives up on it.
+const maxGenerations = 100;
+
+// Makes the event of an item that has none saved, and returns its id. When Google already has the id, either an earlier
+// insert went through and its answer was lost, so that event is brought up to date, or the event was deleted, so the
+// next id is tried (#782).
+export async function createEvent(
+  client: Pick<GoogleCalendarClient, 'insertEvent' | 'eventExists' | 'updateEvent'>,
+  access: string,
+  calendarId: string,
+  item: Wanted,
+): Promise<string> {
+  const event = describe(item);
+  for (let generation = 0; generation < maxGenerations; generation++) {
+    const id = eventIdFor(calendarId, item, generation);
+    if (await client.insertEvent(access, calendarId, id, event)) return id;
+    if (
+      (await client.eventExists(access, calendarId, id)) &&
+      (await client.updateEvent(access, calendarId, id, event))
+    )
+      return id;
+  }
+  throw new GoogleError('Google did not accept a new event');
+}
+
 // Makes the calendar match the app. Each event is saved as soon as Google accepts it, so a failure
 // part-way keeps the progress. Returns undefined when nothing is connected.
 export async function syncNow(
@@ -206,12 +231,12 @@ export async function syncNow(
         result.updated++;
       } else {
         // Deleted by hand in Google: make it again.
-        await save(item, await client.insertEvent(access, connection.calendarId, describe(item)));
+        await save(item, await createEvent(client, access, connection.calendarId, item));
         result.created++;
       }
     });
     await eachOf(plan.create, async (item) => {
-      await save(item, await client.insertEvent(access, connection.calendarId, describe(item)));
+      await save(item, await createEvent(client, access, connection.calendarId, item));
       result.created++;
     });
     await recordOutcome(pool, null);
