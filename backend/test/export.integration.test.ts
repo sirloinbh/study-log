@@ -126,15 +126,22 @@ test(
       assert.ok(found.rows[0].found, `${table} must exist in the database`);
     }
 
-    await withApi(pool, async (call) => {
+    // #758: the service date names the file, not the UTC date of the moment it is written.
+    const exportAll: Parameters<typeof withApi>[1] = async (call) => {
       const res = await call('/api/export/all.json');
       assert.equal(res.status, 200);
+      assert.equal(
+        res.headers.get('content-disposition'),
+        'attachment; filename="study-log-all-2026-11-23.json"',
+      );
       const file = JSON.parse(res.bytes.toString());
       expectResponse(operations, 'GET /api/export/all.json', { status: res.status, data: file });
       const parsed = exportFileSchema.parse(file);
       assert.deepEqual(Object.keys(file.tables), [...exportedTables]);
       assert.ok(parsed.tables.textbooks.some((row) => row['title'] === title));
       assert.ok(!('calendar_connection' in file.tables), 'the encrypted token is never exported');
-    });
+      assert.ok(Math.abs(Date.now() - Date.parse(parsed.exportedAt)) < 60_000);
+    };
+    await withApi(pool, exportAll, { today: () => '2026-11-23' });
   },
 );

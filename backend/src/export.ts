@@ -164,7 +164,7 @@ export function exportRoutes(pool: Pool, today: () => string) {
   });
 
   router.get('/all.json', async (_req, res) => {
-    await streamExport(pool, res, new Date(), currentIsOwner());
+    await streamExport(pool, res, new Date(), today(), currentIsOwner());
   });
 
   return router;

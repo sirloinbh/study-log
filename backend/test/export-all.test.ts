@@ -112,7 +112,12 @@ test('the stream is valid JSON in batches, one snapshot, and cuts the connection
       },
     };
     const pool = { connect: async () => client };
-    const attempt = streamExport(pool as never, res as never, new Date('2026-12-03T00:00:00Z'));
+    const attempt = streamExport(
+      pool as never,
+      res as never,
+      new Date('2026-12-03T00:00:00Z'),
+      '2026-12-03',
+    );
     return { attempt, sent, queries, state: () => ({ destroyed, released }) };
   };
 
@@ -164,7 +169,7 @@ test('a client that left before a write does not leave the export waiting or hol
     setTimeout(() => reject(new Error('streamExport is still waiting')), 2000).unref(),
   );
   await Promise.race([
-    streamExport(pool as never, res as never, new Date('2026-12-03T00:00:00Z')),
+    streamExport(pool as never, res as never, new Date('2026-12-03T00:00:00Z'), '2026-12-03'),
     timeout,
   ]);
   assert.equal(queries.at(-1), 'ROLLBACK');
