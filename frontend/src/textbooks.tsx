@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
@@ -10,9 +11,10 @@ import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Notice } from './components/ui/notice';
 import { DeleteConfirm } from './delete-confirm';
+import { useDiscardQuestion } from './discard-question';
 import { Exercises } from './exercises';
 import { ImportantExercises } from './important-exercises';
-import type { RequestError } from './lib/api';
+import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import {
@@ -43,6 +45,12 @@ export function Textbooks() {
   // The textbook an edit started from, to tell unsaved changes (#675), and the Cancel confirmation.
   const [baseline, setBaseline] = useState<TextbookForm>();
   const [discarding, setDiscarding] = useState(false);
+  // Whether the exercises card holds unsaved text; showing another textbook would drop it (#767).
+  const [exerciseDirty, setExerciseDirty] = useState(false);
+  const { ask, question } = useDiscardQuestion(
+    'exercise-body',
+    'The problem you are typing is not saved yet.',
+  );
   // The store link the person pasted to fill the form (#482).
   const [link, setLink] = useState('');
   // One request at a time: fields and action buttons are disabled while a save or delete is pending.
@@ -125,7 +133,8 @@ export function Textbooks() {
         });
         if (editingId === undefined) setForm(emptyTextbookForm());
         else leaveEdit();
-        setSelectedId(data.textbook.id);
+        // The saved textbook is shown, unless that would drop a problem being typed under another one.
+        if (!exerciseDirty) setSelectedId(data.textbook.id);
         setConfirmingDelete(false);
         reload();
       } catch (error) {
@@ -141,11 +150,11 @@ export function Textbooks() {
     await run('link', async () => {
       setNotice(undefined);
       try {
-        const data = (await write.mutateAsync({
-          path: '/api/textbooks/from-link',
+        const data = await requestJson<{ textbook: TextbookForm }>('/api/textbooks/from-link', {
           method: 'POST',
           body: { url: link.trim() },
-        })) as { textbook: TextbookForm };
+          timeoutMs: claudeTimeoutMs,
+        });
         setForm({
           title: data.textbook.title,
           author: data.textbook.author,
@@ -286,7 +295,7 @@ export function Textbooks() {
               </Button>
             )}
           </div>
-          <UnsavedChangesGuard dirty={dirty} />
+          <UnsavedChangesGuard dirty={dirty || exerciseDirty} />
         </form>
         <ConfirmDialog
           open={discarding}
@@ -297,6 +306,7 @@ export function Textbooks() {
           cancelLabel="Keep editing"
           onConfirm={() => leaveEdit()}
         />
+        {question}
         <Notice notice={noticeOf(notice)} />
       </section>
       <div className="textbook-browser">
@@ -325,7 +335,14 @@ export function Textbooks() {
                     type="button"
                     className="book-title"
                     aria-current={book.id === selectedId ? 'true' : undefined}
-                    onClick={() => select(book.id)}
+                    onClick={() =>
+                      ask(
+                        exerciseDirty && book.id !== selectedId,
+                        () => select(book.id),
+                        // Where `select` puts focus on a phone; elsewhere it stays in the list.
+                        globalThis.matchMedia?.(singleColumn).matches ? 'textbook-detail' : '',
+                      )
+                    }
                   >
                     {book.title}
                   </button>
@@ -402,6 +419,7 @@ export function Textbooks() {
             textbook={selected}
             tree={contents?.textbookId === selected.id ? contents.tree : undefined}
             treeFailed={contents?.textbookId === selected.id && contents.failed}
+            onDirty={setExerciseDirty}
           />
         </section>
       )}

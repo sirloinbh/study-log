@@ -52,6 +52,7 @@ test('closing the extraction panel returns focus to "Read from file"', async () 
     <Exercises
       textbook={{ id: 1, title: 'Linear algebra', author: '', edition: '' }}
       tree={[{ id: 10, number: '1', title: 'Vectors', children: [] }]}
+      onDirty={() => {}}
     />,
   );
   const open = await screen.findByRole('button', { name: 'Read from file' });

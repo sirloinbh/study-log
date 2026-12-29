@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
@@ -74,6 +75,7 @@ export function KeySentences({
       try {
         const { sentences } = await requestForm<{ sentences: Sentence[] }>(url, form, {
           headers: { 'x-requested-with': 'study-log' },
+          timeoutMs: claudeTimeoutMs,
         });
         setRows(sentences.map((sentence, key) => ({ key, include: true, ...sentence })));
         setNotice({

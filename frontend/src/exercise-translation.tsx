@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
 import type { ExerciseTranslation as Translation } from './exercise';
-import type { RequestError } from './lib/api';
+import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
-import { apiKey, useApiMutation, useApiQuery } from './lib/query';
+import { apiKey, useApiQuery } from './lib/query';
 import { useActionBusy } from './use-action-busy';
 
 type Notice = { exerciseId: number; kind: 'status' | 'alert'; text: string } | undefined;
@@ -25,12 +26,6 @@ export function ExerciseTranslation({ exerciseId, label }: { exerciseId: number;
   const query = useApiQuery<{ translation: Translation | null }>(apiKey(path), path, {
     staleTime: 0,
   });
-  const translateRequest = useApiMutation<{ translation: Translation }, number>((id) => ({
-    path: `/api/exercises/${id}/translation`,
-    // A JSON body: the API takes nothing else for this paid request.
-    method: 'POST',
-    body: {},
-  }));
 
   const translation = query.data?.translation;
   const error = query.error?.message;
@@ -45,7 +40,11 @@ export function ExerciseTranslation({ exerciseId, label }: { exerciseId: number;
         text: 'Translating… this can take a few seconds',
       });
       try {
-        const data = await translateRequest.mutateAsync(id);
+        const data = await requestJson<{ translation: Translation }>(
+          `/api/exercises/${id}/translation`,
+          // A JSON body: the API takes nothing else for this paid request.
+          { method: 'POST', body: {}, timeoutMs: claudeTimeoutMs },
+        );
         client.setQueryData(apiKey(`/api/exercises/${id}/translation`), {
           translation: data.translation,
         });

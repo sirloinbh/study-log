@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   type Result,
@@ -21,13 +21,17 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
+import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
+import type { NoticeValue } from './lib/use-notice';
+import { cn } from './lib/utils';
 import { SortableHead } from './ui-local/data-table';
 import { formatSort, parseSort, sortRows } from './ui-local/data-table-sort';
 import { DetailDrawer } from './ui-local/drawer';
 import { FilterChip, FilterChipGroup } from './ui-local/filter-chip';
 import { NoFilterResults } from './ui-local/no-filter-results';
 import { setQueryParams, useQueryParam } from './ui-local/search-filters';
+import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 
 const rowKey = (row: Pick<TableRow, 'site' | 'problemKey'>) => `${row.site}:${row.problemKey}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
@@ -84,11 +88,18 @@ export function CodingProblemTable({
   busy,
   action,
   change,
+  notice,
+  onDrawer,
 }: {
   today: string;
   busy: boolean;
   action: string | undefined;
-  change: Change;
+  /** `from` is the problem whose drawer the change is made in. */
+  change: (...args: [...Parameters<Change>, from?: string]) => Promise<boolean>;
+  /** The message of the last change made in the open drawer. */
+  notice: NoticeValue | undefined;
+  /** Told which problem's drawer is on the page. */
+  onDrawer: (key: string | undefined) => void;
 }) {
   const table = useApiQuery<{ problems: TableRow[]; notes?: TopicNote[] }>(
     apiKey('/api/coding', 'table'),
@@ -128,6 +139,29 @@ export function CodingProblemTable({
     (all ?? []).filter((row) => passes(row, filters, skip) && test(row)).length;
   const clearFilters = () => setQueryParams({ stage: '', topic: '', status: '', tier: '', q: '' });
   const openRow = open === undefined ? undefined : (all ?? []).find((row) => rowKey(row) === open);
+
+  // On a phone the sheet covers the page, so its messages are shown inside it (#766).
+  const drawerKey = openRow && open;
+  useEffect(() => onDrawer(drawerKey), [drawerKey, onDrawer]);
+  const changeInDrawer: Change = (name, request, done) => change(name, request, done, open);
+
+  // Text typed in the drawer that is not saved. Closing the drawer or opening another problem asks first.
+  const [dirtyMemo, setDirtyMemo] = useState(false);
+  const [dirtyCode, setDirtyCode] = useState(false);
+  const dirty = dirtyMemo || dirtyCode;
+  const [leaving, setLeaving] = useState<{ to: string | undefined }>();
+  const drawerBody = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const show = (to: string | undefined) => {
+    if (!dirty) return setOpen(to);
+    // Keep editing goes back to the text. Focus outside the drawer would ask to close it again.
+    const focused = document.activeElement;
+    returnFocus.current =
+      focused instanceof HTMLElement && drawerBody.current?.contains(focused)
+        ? focused
+        : (drawerBody.current?.querySelector('textarea') ?? null);
+    setLeaving({ to });
+  };
 
   // Saves an attempt dated today. A problem that is not in the log yet is added with it.
   const mark = (row: TableRow, result: Result) =>
@@ -308,7 +342,7 @@ export function CodingProblemTable({
                       row={row}
                       busy={busy}
                       expanded={open === key}
-                      onToggle={() => setOpen(open === key ? undefined : key)}
+                      onToggle={() => show(open === key ? undefined : key)}
                       onMark={(result) => void mark(row, result)}
                     />
                   );
@@ -321,52 +355,79 @@ export function CodingProblemTable({
       {openRow && (
         <DetailDrawer
           open
-          onOpenChange={(next) => !next && setOpen(undefined)}
+          onOpenChange={(next) => !next && show(undefined)}
           title={openRow.title}
           description={`${siteLabels[openRow.site]} ${openRow.problemKey}`}
         >
-          <CodingProblemMemo row={openRow} busy={busy} action={action} change={change} />
-          {openRow.problemId === null ? (
-            <p className="status">No attempts yet. Set a status to start the log.</p>
-          ) : (
-            <>
-              <CodingProblemCode
-                problem={{ id: openRow.problemId, title: openRow.title }}
-                busy={busy}
-                action={action}
-                change={change}
-              />
-              <CodingProblemDetail
-                problem={{ id: openRow.problemId, title: openRow.title }}
-                today={today}
-                busy={busy}
-                action={action}
-                change={change}
-              />
-              <ConfirmDialog
-                title="Delete this problem?"
-                description="Its attempts are deleted too. Study logs made from them stay."
-                onConfirm={async () => {
-                  const deleted = await change(
-                    'delete-problem',
-                    { path: `/api/coding/problems/${openRow.problemId}`, method: 'DELETE' },
-                    'Problem deleted',
-                  );
-                  if (deleted) setOpen(undefined);
-                }}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    aria-label={`${openRow.title} delete`}
-                  >
-                    Delete problem
-                  </Button>
-                }
-              />
-            </>
-          )}
+          {/* Stays in view while the sheet scrolls: the Save button can be far below the top. */}
+          <Notice
+            notice={notice}
+            className={cn('sticky top-0 z-10 bg-background', notice && 'py-2')}
+          />
+          {/* Keyed by the problem, so one problem's draft is never shown on another. */}
+          <div key={open} ref={drawerBody}>
+            <CodingProblemMemo
+              row={openRow}
+              busy={busy}
+              action={action}
+              change={changeInDrawer}
+              onDirty={setDirtyMemo}
+            />
+            {openRow.problemId === null ? (
+              <p className="status">No attempts yet. Set a status to start the log.</p>
+            ) : (
+              <>
+                <CodingProblemCode
+                  problem={{ id: openRow.problemId, title: openRow.title }}
+                  busy={busy}
+                  action={action}
+                  change={changeInDrawer}
+                  onDirty={setDirtyCode}
+                />
+                <CodingProblemDetail
+                  problem={{ id: openRow.problemId, title: openRow.title }}
+                  today={today}
+                  busy={busy}
+                  action={action}
+                  change={changeInDrawer}
+                />
+                <ConfirmDialog
+                  title="Delete this problem?"
+                  description="Its attempts are deleted too. Study logs made from them stay."
+                  onConfirm={async () => {
+                    const deleted = await changeInDrawer(
+                      'delete-problem',
+                      { path: `/api/coding/problems/${openRow.problemId}`, method: 'DELETE' },
+                      'Problem deleted',
+                    );
+                    if (deleted) setOpen(undefined);
+                  }}
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      aria-label={`${openRow.title} delete`}
+                    >
+                      Delete problem
+                    </Button>
+                  }
+                />
+              </>
+            )}
+          </div>
+          {/* Inside the drawer: a dialog outside it would count as a click outside and ask to close it. */}
+          <ConfirmDialog
+            open={leaving !== undefined}
+            onOpenChange={(next) => !next && setLeaving(undefined)}
+            title="Discard your changes?"
+            description={`What you typed for ${openRow.title} is not saved yet.`}
+            confirmLabel="Discard"
+            cancelLabel="Keep editing"
+            returnFocusRef={returnFocus}
+            onConfirm={() => setOpen(leaving?.to)}
+          />
+          <UnsavedChangesGuard dirty={dirty} />
         </DetailDrawer>
       )}
     </section>

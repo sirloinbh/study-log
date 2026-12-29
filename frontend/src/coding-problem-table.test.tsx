@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { type TableRow, tierGroupOf } from './coding';
 import { CodingProblems } from './coding-problems';
@@ -371,7 +371,10 @@ describe('problem memo', () => {
       path: '/api/coding/problems/7/memo',
       body: { memo: answer },
     });
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Memo saved'));
+    // The message is in the drawer, not on the page behind it.
+    const drawer = within(screen.getByRole('dialog', { name: 'Problem 1' }));
+    expect(await drawer.findByText('Memo saved')).toBeTruthy();
+    expect(screen.getAllByText('Memo saved')).toHaveLength(1);
   });
 
   test('cancel leaves the memo as it was', async () => {
@@ -522,6 +525,182 @@ describe('answer code', () => {
     );
     await waitFor(() => expect(written).toEqual([code]));
     expect(await screen.findByText('Code copied')).toBeTruthy();
+  });
+});
+
+// #766: what is typed in the drawer is not lost without a question.
+describe('drafts in the drawer', () => {
+  const attempt = (id: number, date: string, code = '') => ({
+    id,
+    date,
+    result: 'solved',
+    language: 'Python',
+    notes: '',
+    code,
+  });
+  // A small server that keeps the attempts and can be told to fail. Problem 1 is in the log unless `added` is false.
+  function draftServer({ added = true } = {}) {
+    const state = {
+      failWrites: false,
+      failReads: false,
+      added,
+      attempts: [attempt(21, '2026-11-20', 'old')],
+    };
+    const failure = { status: 503, body: { error: 'The server is busy' } };
+    const api = fakeApi(({ path, method, body }: Sent): Answer | undefined => {
+      if (path === '/api/coding/table')
+        return {
+          body: { problems: [row(1, { problemId: state.added ? 7 : null }), row(2)] },
+        };
+      if (path === '/api/coding/goals') return { body: { lists: [] } };
+      if (method === 'GET' && path === '/api/coding/problems/7')
+        return state.failReads
+          ? failure
+          : { body: { problem: { id: 7, memo: 'saved memo' }, attempts: state.attempts } };
+      if (method === 'GET') return undefined;
+      if (state.failWrites) return failure;
+      if (method === 'POST' && path === '/api/coding/problems') state.added = true;
+      if (method === 'POST' && path.endsWith('/attempts'))
+        state.attempts = [attempt(22, (body as { date: string }).date), ...state.attempts];
+      if (method === 'DELETE') state.added = false;
+      return { body: {} };
+    });
+    return { api, state };
+  }
+  const drawer = (name = 'Problem 1') => within(screen.getByRole('dialog', { name }));
+  const open = async (name = 'Problem 1') =>
+    fireEvent.click(await screen.findByRole('button', { name: `${name} attempts` }));
+  const typeMemo = async (text: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Problem 1 edit memo' }));
+    fireEvent.change(screen.getByLabelText('Memo (Markdown)'), { target: { value: text } });
+  };
+  const typeCode = async (text: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Problem 1 edit code' }));
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: text } });
+  };
+  const escape = () =>
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Problem 1' }), { key: 'Escape' });
+  const question = () => screen.findByRole('dialog', { name: 'Discard your changes?' });
+  const answerWith = async (name: string) =>
+    fireEvent.click(within(await question()).getByRole('button', { name }));
+
+  afterEach(() => {
+    // @ts-expect-error -- jsdom has no matchMedia; remove the test double again.
+    delete window.matchMedia;
+  });
+
+  test.each([
+    ['the sheet on a phone', true],
+    ['the drawer on a wide screen', false],
+  ])('a failed save and a failed reload keep the memo, and %s says so', async (_, phone) => {
+    window.matchMedia = ((query: string) => ({
+      matches: phone && query === '(max-width: 767px)',
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    const { state } = draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await typeMemo('typed for an hour');
+    state.failWrites = true;
+    state.failReads = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Save memo' }));
+    expect(await drawer().findByText('The server is busy')).toHaveAttribute('role', 'alert');
+    expect(
+      await drawer().findByText('Could not load the memo: The server is busy'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Memo (Markdown)')).toHaveValue('typed for an hour');
+
+    // It can still be saved once the server is back.
+    state.failWrites = false;
+    state.failReads = false;
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save memo' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save memo' }));
+    expect(await drawer().findByText('Memo saved')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['memo', typeMemo, 'Memo (Markdown)'],
+    ['code', typeCode, 'Code'],
+  ] as const)('closing with an unsaved %s asks first', async (_, type, label) => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await type('typed');
+    screen.getByLabelText(label).focus();
+    escape();
+    await answerWith('Keep editing');
+    await waitFor(() => expect(screen.getByLabelText(label)).toHaveFocus());
+    expect(screen.getByLabelText(label)).toHaveValue('typed');
+
+    escape();
+    await answerWith('Discard');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('closing without a change does not ask', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await typeMemo('saved memo');
+    escape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('opening another problem asks, and the draft does not move to it', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await typeMemo('about problem 1');
+    await open('Problem 2');
+    await answerWith('Discard');
+    expect(await screen.findByRole('dialog', { name: 'Problem 2' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Memo (Markdown)')).toBeNull();
+  });
+
+  test('a new attempt keeps the code being typed, on the attempt it was started for', async () => {
+    const { api } = draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await typeCode('new code');
+    fireEvent.click(screen.getByRole('button', { name: 'Add attempt' }));
+    expect(await drawer().findByText('Attempt added')).toBeInTheDocument();
+    expect(await screen.findByText('Attempt 2026-11-20')).toBeInTheDocument();
+    expect(screen.getByLabelText('Code')).toHaveValue('new code');
+    fireEvent.click(screen.getByRole('button', { name: 'Save code' }));
+    await waitFor(() => expect(api.sent).toHaveLength(2));
+    expect(api.sent[1]).toMatchObject({
+      path: '/api/coding/attempts/21',
+      body: { date: '2026-11-20', code: 'new code' },
+    });
+  });
+
+  test('a status that adds the problem to the log keeps the memo being typed', async () => {
+    const { api } = draftServer({ added: false });
+    render(<CodingProblems today={today} />);
+    await open();
+    await typeMemo('typed first');
+    fireEvent.click(screen.getByRole('button', { name: 'Solved alone: Problem 1' }));
+    await api.requested(({ path }) => path === '/api/coding/problems/7');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save memo' })).toBeEnabled());
+    expect(screen.getByLabelText('Memo (Markdown)')).toHaveValue('typed first');
+  });
+
+  test('a message of a drawer that closed is on the page', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Problem 1 delete' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Delete this problem?' })).getByRole(
+        'button',
+        { name: 'Delete' },
+      ),
+    );
+    expect(await screen.findByText('Problem deleted')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Problem deleted')).toBeInTheDocument();
   });
 });
 

@@ -260,7 +260,7 @@ describe('exercises', () => {
 
   test('adding sends the problem to the picked chapter and lists it', async () => {
     const { sent } = server([]);
-    render(<Exercises textbook={textbook} tree={[chapter]} />);
+    render(<Exercises textbook={textbook} tree={[chapter]} onDirty={() => {}} />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add problem' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Add problem' }));
     fill('Problem text', '외적을 구하라');
@@ -277,7 +277,7 @@ describe('exercises', () => {
 
   test('deleting asks first, then the problem leaves the list', async () => {
     const { sent } = server([exercise]);
-    render(<Exercises textbook={textbook} tree={[chapter]} />);
+    render(<Exercises textbook={textbook} tree={[chapter]} onDirty={() => {}} />);
     expect(await screen.findByText('내적을 구하라')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Problem 1 delete$/ }));
     expect(sent).toEqual([]);
