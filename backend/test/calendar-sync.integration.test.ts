@@ -4,7 +4,11 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
-import type { CalendarEvent, GoogleCalendarClient } from '../src/google-calendar.js';
+import {
+  type CalendarEvent,
+  type GoogleCalendarClient,
+  GoogleError,
+} from '../src/google-calendar.js';
 import { operations } from '../src/openapi.js';
 import { isolatedPool, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
@@ -13,6 +17,23 @@ const url = process.env['TEST_DATABASE_URL'];
 const key = randomBytes(32);
 const marker = 'cal366';
 const today = '7003-01-01';
+
+type Call = Parameters<Parameters<typeof withApi>[1]>[0];
+
+// The status once no sync is waiting or running.
+async function ended(call: Call) {
+  for (let i = 0; i < 250; i++) {
+    const { data } = await call('/api/calendar-sync/status');
+    if (!data['syncing']) return data;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('the sync did not end');
+}
+
+async function sync(call: Call) {
+  assert.equal((await call('/api/calendar-sync/sync', { method: 'POST' })).status, 202);
+  return ended(call);
+}
 
 // A Google that keeps its events in memory.
 function fakeGoogle() {
@@ -92,6 +113,8 @@ test(
           lastSyncedAt: null,
           lastError: null,
           events: 0,
+          syncing: false,
+          lastResult: null,
         });
         const notConnected = await call('/api/calendar-sync/sync', { method: 'POST' });
         expectResponse(operations, 'POST /api/calendar-sync/sync', notConnected);
@@ -147,9 +170,10 @@ test(
           [log.rows[0]!.id],
         );
 
-        const synced = await call('/api/calendar-sync/sync', { method: 'POST' });
-        assert.equal(synced.status, 200);
-        expectResponse(operations, 'POST /api/calendar-sync/sync', synced);
+        const started = await call('/api/calendar-sync/sync', { method: 'POST' });
+        assert.equal(started.status, 202);
+        expectResponse(operations, 'POST /api/calendar-sync/sync', started);
+        await ended(call);
         // The study log has no textbook, so the review is named after its date; no memo text is sent.
         assert.deepEqual(
           google.mine().map(({ summary, date }) => [summary, date]),
@@ -176,7 +200,7 @@ test(
         await pool.query(`UPDATE schedule_items SET completed_on = '7003-01-06' WHERE id = $1`, [
           b!.id,
         ]);
-        await call('/api/calendar-sync/sync', { method: 'POST' });
+        await sync(call);
         assert.deepEqual(
           google.mine().map((event) => event.date),
           ['7003-01-09'],
@@ -208,7 +232,7 @@ test(
           `INSERT INTO exercise_reviews (exercise_id, step, due_date) VALUES ($1, 2, '7003-01-11')`,
           [exercise.rows[0]!.id],
         );
-        await call('/api/calendar-sync/sync', { method: 'POST' });
+        await sync(call);
         assert.deepEqual(
           google.mine().map(({ summary, date }) => [summary, date]),
           [
@@ -221,12 +245,12 @@ test(
           `UPDATE exercise_reviews SET step = 3, due_date = '7003-01-14' WHERE exercise_id = $1`,
           [exercise.rows[0]!.id],
         );
-        await call('/api/calendar-sync/sync', { method: 'POST' });
+        await sync(call);
         assert.ok(google.mine().some((event) => event.date === '7003-01-14'));
         await pool.query('DELETE FROM exercise_reviews WHERE exercise_id = $1', [
           exercise.rows[0]!.id,
         ]);
-        await call('/api/calendar-sync/sync', { method: 'POST' });
+        await sync(call);
         assert.deepEqual(
           google.mine().map((event) => event.date),
           ['7003-01-09'],
@@ -234,7 +258,7 @@ test(
 
         // A sync run does not repeat what is already there.
         const before = google.log.length;
-        await call('/api/calendar-sync/sync', { method: 'POST' });
+        await sync(call);
         assert.equal(google.log.length, before);
 
         // Disconnecting forgets everything here and revokes the access.
@@ -272,7 +296,7 @@ test('a sync on a new day moves the event of an overdue day', { skip: !url }, as
          SELECT s.id, d::date, d::date, 60 FROM s, unnest(ARRAY['7003-01-05', '7003-01-08']) d`,
         [`${marker} Overdue`],
       );
-      await call('/api/calendar-sync/sync', { method: 'POST' });
+      await sync(call);
       const before = google.mine();
       assert.deepEqual(
         before.map((event) => event.date),
@@ -280,8 +304,8 @@ test('a sync on a new day moves the event of an overdue day', { skip: !url }, as
       );
 
       day = '7003-01-07';
-      const synced = await call('/api/calendar-sync/sync', { method: 'POST' });
-      assert.deepEqual(synced.data, { created: 0, updated: 2, removed: 0 });
+      const synced = await sync(call);
+      assert.deepEqual(synced['lastResult'], { created: 0, updated: 2, removed: 0 });
       assert.deepEqual(
         google.mine().map(({ id, date }) => [id, date]),
         [
@@ -303,6 +327,80 @@ test('a sync on a new day moves the event of an overdue day', { skip: !url }, as
     } as never,
   );
 });
+
+// #781: the first sync starts by itself, and "Sync now" does not wait for Google.
+test(
+  'connecting starts the first sync, and a slow one is followed by its status',
+  { skip: !url },
+  async (t) => {
+    const pool = await isolatedPool(url, t);
+    const google = fakeGoogle();
+    let running = 0;
+    let most = 0;
+    let open: () => void = () => undefined;
+    let gate = Promise.resolve();
+    let broken = false;
+    const insertEvent: GoogleCalendarClient['insertEvent'] = async (...args) => {
+      most = Math.max(most, ++running);
+      await gate;
+      running--;
+      if (broken) throw new GoogleError('Google is down');
+      return google.client.insertEvent(...args);
+    };
+    const plan = (title: string, from: string, to: string) =>
+      pool.query(
+        `WITH s AS (
+         INSERT INTO schedules (title, start_date, end_date, weekday_minutes, rest_day_minutes)
+         VALUES ($1, $2, $3, 60, 60) RETURNING id
+       )
+       INSERT INTO schedule_items (schedule_id, item_date, original_date, target_minutes)
+       SELECT s.id, d::date, d::date, 60 FROM s, generate_series($2::date, $3::date, '1 day') d`,
+        [`${marker} ${title}`, from, to],
+      );
+    await plan('First', '7003-01-05', '7003-01-14');
+    await withApi(
+      pool,
+      async (call) => {
+        const connect = await call('/api/calendar-sync/connect', { method: 'POST' });
+        const state = new URL(String(connect.data['url'])).searchParams.get('state')!;
+        await call(`/api/calendar-sync/callback?code=good&state=${state}`);
+        const first = await ended(call);
+        assert.equal(google.mine().length, 10, 'no Sync now was needed');
+        assert.deepEqual(first['lastResult'], { created: 10, updated: 0, removed: 0 });
+        assert.ok(most > 1 && most <= 3, `a few calls at a time, not ${most}`);
+
+        await plan('Second', '7003-02-01', '7003-02-05');
+        gate = new Promise((resolve) => (open = resolve));
+        const started = await call('/api/calendar-sync/sync', { method: 'POST' });
+        assert.equal(started.status, 202, 'answered while Google is still busy');
+        const during = await call('/api/calendar-sync/status');
+        expectResponse(operations, 'GET /api/calendar-sync/status', during);
+        assert.equal(during.data['syncing'], true);
+        assert.equal(during.data['lastSyncedAt'], first['lastSyncedAt']);
+        open();
+        const second = await ended(call);
+        assert.deepEqual(second['lastResult'], { created: 5, updated: 0, removed: 0 });
+        assert.notEqual(second['lastSyncedAt'], first['lastSyncedAt']);
+
+        await plan('Third', '7003-03-01', '7003-03-05');
+        broken = true;
+        const failed = await sync(call);
+        assert.equal(failed['lastError'], 'Google is down');
+        assert.equal(failed['lastSyncedAt'], second['lastSyncedAt']);
+      },
+      {
+        today: () => today,
+        googleCalendarClient: { ...google.client, insertEvent },
+        calendarSettings: () => ({
+          tokenKey: key,
+          config: { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://x.test/cb' },
+        }),
+        calendarSyncDelayMs: 0,
+        scheduleCatchUp: false,
+      } as never,
+    );
+  },
+);
 
 test(
   'without the server settings the routes say so, and nothing is connected',

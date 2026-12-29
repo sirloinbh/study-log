@@ -9,7 +9,7 @@ import {
   makeState,
   parseKey,
 } from '../src/calendar-crypto.js';
-import { settingsFromEnv } from '../src/calendar-sync.js';
+import { eachOf, settingsFromEnv } from '../src/calendar-sync.js';
 import { planSync } from '../src/calendar-sync-plan.js';
 import { googleCalendarClient, GoogleError } from '../src/google-calendar.js';
 
@@ -198,4 +198,19 @@ test('an unreachable Google and a server error are told plainly', async () => {
     return true;
   });
   await assert.rejects(stub(() => ok({}, 500)).client.deleteEvent('A', 'c', 'e'), /status 500/);
+});
+
+test('after a failure no new item starts, and the running ones end first', async () => {
+  const done: number[] = [];
+  const run = eachOf(
+    [1, 2, 3, 4, 5, 6],
+    async (item) => {
+      await new Promise((resolve) => setTimeout(resolve, item === 2 ? 1 : 20));
+      if (item === 2) throw new Error('no');
+      done.push(item);
+    },
+    3,
+  );
+  await assert.rejects(run, /no/);
+  assert.deepEqual(done, [1, 3]);
 });
