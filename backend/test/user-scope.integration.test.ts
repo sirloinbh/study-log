@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import type express from 'express';
 import { Client, Pool } from 'pg';
@@ -17,35 +17,43 @@ const asHeader: express.RequestHandler = (req, _res, next) => {
 };
 const as = (id: string) => ({ 'x-test-user': id });
 
+let roles = 0;
+
+// A schema of its own with two connections: as a role that row-level security applies to, and as the test DB's role.
+async function isolatedRole(t: TestContext) {
+  const connection = await isolatedSchema(url!, t);
+  const schema = new URL(connection).searchParams.get('options')?.match(/search_path=(\w+)/)?.[1];
+  const role = `ul_${process.pid}_${++roles}`;
+  const admin = new Client({ connectionString: url });
+  await admin.connect();
+  await admin.query(`DROP OWNED BY ${role}`).catch(() => undefined);
+  await admin.query(`DROP ROLE IF EXISTS ${role}`);
+  await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
+  await admin.query(`GRANT USAGE ON SCHEMA ${schema}, public TO ${role}`);
+  await admin.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
+  await admin.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
+  const roleUrl = new URL(connection);
+  roleUrl.username = role;
+  roleUrl.password = 'pw';
+  const rolePool = new Pool({ connectionString: roleUrl.toString() });
+  const ownerPool = new Pool({ connectionString: connection });
+  t.after(async () => {
+    await rolePool.end();
+    await ownerPool.end();
+    await admin.query(`DROP OWNED BY ${role}`);
+    await admin.query(`DROP ROLE ${role}`);
+    await admin.end();
+  });
+  return { rolePool, ownerPool };
+}
+
 // #577, project-standards#1321 and #1631: with the database role that row-level security applies to, one user
 // cannot read, change or export another user's rows. Needs a test DB where this role may create roles.
 test(
   'one user cannot reach another user’s rows, and a non-owner is refused while the role skips row-level security',
   { skip: !url },
   async (t) => {
-    const connection = await isolatedSchema(url, t);
-    const schema = new URL(connection).searchParams.get('options')?.match(/search_path=(\w+)/)?.[1];
-    const role = `ul_${process.pid}`;
-    const admin = new Client({ connectionString: url });
-    await admin.connect();
-    await admin.query(`DROP OWNED BY ${role}`).catch(() => undefined);
-    await admin.query(`DROP ROLE IF EXISTS ${role}`);
-    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
-    await admin.query(`GRANT USAGE ON SCHEMA ${schema}, public TO ${role}`);
-    await admin.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${schema} TO ${role}`);
-    await admin.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${schema} TO ${role}`);
-    const roleUrl = new URL(connection);
-    roleUrl.username = role;
-    roleUrl.password = 'pw';
-    const rolePool = new Pool({ connectionString: roleUrl.toString() });
-    const ownerPool = new Pool({ connectionString: connection });
-    t.after(async () => {
-      await rolePool.end();
-      await ownerPool.end();
-      await admin.query(`DROP OWNED BY ${role}`);
-      await admin.query(`DROP ROLE ${role}`);
-      await admin.end();
-    });
+    const { rolePool, ownerPool } = await isolatedRole(t);
 
     assert.equal(await dbIsolated(rolePool), true);
     assert.equal(await dbIsolated(ownerPool), false);
@@ -284,3 +292,98 @@ test('without OWNER_USER_ID the API refuses to start on a role that skips row-le
     isolated: true,
   });
 });
+
+// #756: the daily catch-up and the running drafts belong to the user who asked.
+test(
+  'two users each get their own daily catch-up and their own draft',
+  { skip: !url },
+  async (t) => {
+    const { rolePool, ownerPool } = await isolatedRole(t);
+    let day = '7004-01-05';
+    let finish: () => void = () => undefined;
+    const wait = new Promise<void>((resolve) => (finish = resolve));
+    let drafts = 0;
+    const openDays = async (user: string) =>
+      (
+        await ownerPool.query<{ date: string }>(
+          `SELECT item_date::text AS date FROM schedule_items WHERE user_id = $1 AND completed_on IS NULL`,
+          [user],
+        )
+      ).rows.map((row) => row.date);
+    await withApi(
+      rolePool,
+      async (call) => {
+        const get = (user: string) => call('/api/schedules', { headers: as(user) });
+        const moved = async (user: string, date: string) => {
+          for (let i = 0; i < 100; i++) {
+            if ((await openDays(user)).every((open) => open === date)) return;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.deepEqual(await openDays(user), [date], `the overdue day of ${user}`);
+        };
+        for (const user of ['user-a', 'user-b']) {
+          await ownerPool.query(
+            `WITH s AS (
+             INSERT INTO schedules (user_id, title, start_date, end_date, weekday_minutes, rest_day_minutes)
+             VALUES ($1, 'Plan', '7004-01-05', '7004-01-05', 60, 60) RETURNING id
+           )
+           INSERT INTO schedule_items (user_id, schedule_id, item_date, original_date, target_minutes)
+           SELECT $1, id, '7004-01-05', '7004-01-05', 60 FROM s`,
+            [user],
+          );
+        }
+        day = '7004-01-07';
+        await get('user-a');
+        await moved('user-a', day);
+        assert.deepEqual(await openDays('user-b'), ['7004-01-05'], 'B has not asked yet');
+        await get('user-b');
+        await moved('user-b', day);
+        // The next day, both at the same time.
+        day = '7004-01-08';
+        await Promise.all([get('user-a'), get('user-b')]);
+        await moved('user-a', day);
+        await moved('user-b', day);
+
+        const draft = (user: string) =>
+          call('/api/retrospectives/monthly/7004-01-01/draft', {
+            method: 'POST',
+            headers: as(user),
+            body: {},
+          });
+        for (const user of ['user-a', 'user-b']) {
+          const log = await call('/api/study-logs', {
+            method: 'POST',
+            headers: as(user),
+            body: {
+              studyDate: '7004-01-07',
+              startTime: '09:00',
+              endTime: '10:00',
+              status: 'done',
+            },
+          });
+          assert.equal(log.status, 201);
+        }
+        const first = draft('user-a');
+        for (let i = 0; i < 100 && drafts < 1; i++)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal((await draft('user-a')).status, 409, 'the same user twice');
+        const other = draft('user-b');
+        for (let i = 0; i < 100 && drafts < 2; i++)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        finish();
+        assert.equal((await first).status, 200);
+        assert.equal((await other).status, 200, 'another user drafts the same month');
+      },
+      {
+        auth: asHeader,
+        access: { ownerUserId: 'user-a', isolated: true },
+        today: () => day,
+        drafter: async () => {
+          drafts++;
+          await wait;
+          return { body: 'Draft', model: 'test' };
+        },
+      } as never,
+    );
+  },
+);
