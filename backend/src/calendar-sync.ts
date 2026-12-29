@@ -138,6 +138,27 @@ async function recordOutcome(pool: Pool, error: string | null) {
   );
 }
 
+// Google calls at a time. Google allows 600 a minute for one person, so not many more.
+const googleCalls = 3;
+
+// Runs `work` for every item, a few at a time. After a failure no new item starts, and it rejects only once the
+// running ones have ended, so each event Google accepted is saved before the next sync compares.
+export async function eachOf<T>(items: T[], work: (item: T) => Promise<void>, limit = googleCalls) {
+  const waiting = [...items];
+  const failures: unknown[] = [];
+  const worker = async () => {
+    while (waiting.length > 0 && failures.length === 0) {
+      try {
+        await work(waiting.shift()!);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: limit }, worker));
+  if (failures.length > 0) throw failures[0];
+}
+
 // Makes the calendar match the app. Each event is saved as soon as Google accepts it, so a failure
 // part-way keeps the progress. Returns undefined when nothing is connected.
 export async function syncNow(
@@ -170,15 +191,15 @@ export async function syncNow(
            SET event_id = $3, event_date = $4, summary = $5`,
         [item.source, item.sourceId, eventId, item.date, item.summary],
       );
-    for (const item of plan.remove) {
+    await eachOf(plan.remove, async (item) => {
       await client.deleteEvent(access, connection.calendarId, item.eventId);
       await pool.query('DELETE FROM calendar_events WHERE source = $1 AND source_id = $2', [
         item.source,
         item.sourceId,
       ]);
       result.removed++;
-    }
-    for (const item of plan.update) {
+    });
+    await eachOf(plan.update, async (item) => {
       if (await client.updateEvent(access, connection.calendarId, item.eventId, describe(item))) {
         await save(item, item.eventId);
         result.updated++;
@@ -187,11 +208,11 @@ export async function syncNow(
         await save(item, await client.insertEvent(access, connection.calendarId, describe(item)));
         result.created++;
       }
-    }
-    for (const item of plan.create) {
+    });
+    await eachOf(plan.create, async (item) => {
       await save(item, await client.insertEvent(access, connection.calendarId, describe(item)));
       result.created++;
-    }
+    });
     await recordOutcome(pool, null);
     return result;
   } catch (error) {
@@ -212,7 +233,12 @@ export function syncRunner(
   delayMs = 1500,
 ) {
   // One queue and one debounce timer per user: a sync is that user's, and two users never share a wait.
-  type UserQueue = { chain: Promise<unknown>; pending: number; timer?: NodeJS.Timeout | undefined };
+  type UserQueue = {
+    chain: Promise<unknown>;
+    pending: number;
+    timer?: NodeJS.Timeout | undefined;
+    lastResult?: SyncResult | undefined;
+  };
   const queues = new Map<string, UserQueue>();
   const queueOf = (userId: string) => {
     let queue = queues.get(userId);
@@ -222,34 +248,44 @@ export function syncRunner(
   // Runs `work` as the user who asked (a request's user, or none in a local run), whenever it runs.
   const asCaller = <T>(userId: string | undefined, work: () => Promise<T>) =>
     userId === undefined ? work() : runAsUser(userId, work);
-  // Runs after the syncs already queued for this user; resolves with this run's result or rejects with its error.
-  const now = () => {
+  // Runs after the syncs already queued for this user. A failure is already recorded for the settings page; the log
+  // gets the reason, never a token.
+  const start = () => {
     const userId = currentUserId();
     const queue = queueOf(userId ?? '');
     queue.pending++;
-    const run = queue.chain.then(() =>
-      asCaller(userId, () => syncNow(pool, client, settings(), today())),
-    );
-    queue.chain = run.catch(() => undefined).finally(() => queue.pending--);
-    return run;
+    queue.chain = queue.chain
+      .then(() => asCaller(userId, () => syncNow(pool, client, settings(), today())))
+      .then((result) => {
+        queue.lastResult = result;
+      })
+      .catch((error: unknown) =>
+        console.error(
+          JSON.stringify({
+            event: 'calendar-sync-failed',
+            reason: error instanceof GoogleError ? error.message : 'unexpected',
+          }),
+        ),
+      )
+      .finally(() => queue.pending--);
   };
   return {
-    now,
+    start,
+    // How the syncs of the user asking stand.
+    state() {
+      const queue = queues.get(currentUserId() ?? '');
+      return {
+        syncing: queue !== undefined && (queue.timer !== undefined || queue.pending > 0),
+        lastResult: queue?.lastResult ?? null,
+      };
+    },
     trigger() {
       const userId = currentUserId();
       const queue = queueOf(userId ?? '');
       if (queue.timer) return;
       queue.timer = setTimeout(() => {
         queue.timer = undefined;
-        asCaller(userId, now).catch((error: unknown) =>
-          // Already recorded for the settings page; the log gets the reason, never a token.
-          console.error(
-            JSON.stringify({
-              event: 'calendar-sync-failed',
-              reason: error instanceof GoogleError ? error.message : 'unexpected',
-            }),
-          ),
-        );
+        void asCaller(userId, () => Promise.resolve(start()));
       }, delayMs);
       queue.timer.unref();
     },
@@ -315,12 +351,10 @@ export function calendarSyncRoutes(
       );
     return { config, tokenKey };
   };
-  const googleFailed = (error: unknown): never => {
-    if (error instanceof GoogleError) throw new HttpError(503, error.message);
-    throw error;
-  };
 
   router.get('/status', async (_req, res) => {
+    // Read before the row: a sync that is over by now has already saved its outcome there.
+    const state = runner.state();
     const { rows } = await pool.query<{
       calendarId: string;
       connectedAt: string;
@@ -342,6 +376,7 @@ export function calendarSyncRoutes(
       lastSyncedAt: row?.lastSyncedAt ?? null,
       lastError: row?.lastError ?? null,
       events: row?.events ?? 0,
+      ...state,
     });
   });
 
@@ -381,14 +416,17 @@ export function calendarSyncRoutes(
     } catch {
       return back('failed');
     }
+    // The first sync, so the calendar fills without another action (#781).
+    runner.trigger();
     back('connected');
   });
 
+  // Starts a sync and answers at once: a long schedule takes longer than the browser waits (#781).
   router.post('/sync', async (_req, res) => {
     configured();
-    const result = await runner.now().catch(googleFailed);
-    if (!result) throw new HttpError(409, 'Google Calendar is not connected');
-    res.json(result);
+    if (!(await loadConnection(pool))) throw new HttpError(409, 'Google Calendar is not connected');
+    runner.start();
+    res.status(202).json({ syncing: true });
   });
 
   // Forgets the connection and revokes the access. The "Study log" calendar and its events stay in

@@ -6305,14 +6305,14 @@
     },
     "/api/calendar-sync/sync": {
       "post": {
-        "summary": "Sync schedule items and review due dates to the Study log calendar now",
+        "summary": "Start a sync of schedule items and review due dates to the Study log calendar; GET /status tells when it ends",
         "responses": {
-          "200": {
-            "description": "Success",
+          "202": {
+            "description": "202",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CalendarSyncResult"
+                  "$ref": "#/components/schemas/CalendarSyncStarted"
                 }
               }
             }
@@ -8911,6 +8911,44 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "syncing": {
+            "type": "boolean",
+            "description": "A sync is running or about to start"
+          },
+          "lastResult": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "created": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updated": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "created",
+                  "updated",
+                  "removed"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last finished sync changed; null after a server restart"
           }
         },
         "required": [
@@ -8920,7 +8958,9 @@
           "connectedAt",
           "lastSyncedAt",
           "lastError",
-          "events"
+          "events",
+          "syncing",
+          "lastResult"
         ],
         "additionalProperties": false
       },
@@ -13088,29 +13128,16 @@
         ],
         "additionalProperties": false
       },
-      "CalendarSyncResult": {
+      "CalendarSyncStarted": {
         "type": "object",
         "properties": {
-          "created": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "updated": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "removed": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+          "syncing": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
-          "created",
-          "updated",
-          "removed"
+          "syncing"
         ],
         "additionalProperties": false
       },

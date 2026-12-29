@@ -6,7 +6,7 @@ import { z } from 'zod/v4';
 import { calendarQuery } from './calendar.js';
 import {
   calendarSyncConnectResponse,
-  calendarSyncResultResponse,
+  calendarSyncStartedResponse,
   calendarSyncStatusResponse,
 } from './calendar-sync-responses.js';
 import {
@@ -265,9 +265,10 @@ export const operations: Record<string, Operation> = {
     status: [302, 503],
   },
   'POST /api/calendar-sync/sync': {
-    summary: 'Sync schedule items and review due dates to the Study log calendar now',
-    response: ['CalendarSyncResult', calendarSyncResultResponse],
-    status: [200, 409, 503],
+    summary:
+      'Start a sync of schedule items and review due dates to the Study log calendar; GET /status tells when it ends',
+    response: ['CalendarSyncStarted', calendarSyncStartedResponse],
+    status: [202, 409, 503],
   },
   'DELETE /api/calendar-sync': {
     summary: 'Disconnect Google Calendar and revoke the access (the calendar stays in Google)',
