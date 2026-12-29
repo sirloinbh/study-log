@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { fakeApi } from './test/fake-api';
@@ -244,6 +244,113 @@ test('Edit on the History page opens the Study log form with that log, and savin
   // The saved edit is confirmed on the page the user lands on, once (#497).
   expect(await screen.findByText('Updated')).toHaveAttribute('role', 'status');
   await waitFor(() => expect(window.history.state?.usr ?? null).toBeNull());
+});
+
+// #763: a changed edit has the unsaved-changes guard's extra history entry on top. Opens the edit from
+// History, as a user does, and changes the memo.
+async function changeAnEdit() {
+  const log = {
+    id: 7,
+    studyDate: '2026-10-21',
+    startTime: '09:00',
+    endTime: '10:30',
+    durationMinutes: 90,
+    memo: 'matrix',
+    status: 'done',
+    textbookId: null,
+    textbookTitle: null,
+    contentId: null,
+    contentNumber: null,
+    contentTitle: null,
+    finishedContentIds: [],
+    understanding: null,
+    goalAchieved: null,
+    studyType: 'new',
+  };
+  const api = fakeApi({
+    'GET /api/health': { body: { today: '2026-10-26' } },
+    'GET /api/study-logs': { body: { studyLogs: [log] } },
+    'GET /api/reviews/today/count': { body: { count: 0 } },
+    'GET /api/reviews/today': { body: { today: '2026-10-26', reviews: [] } },
+    'GET /api/study-logs/7': { body: { studyLog: log } },
+    'PUT /api/study-logs/7': { body: { studyLog: log } },
+    'GET /api/study-logs/calendar': { body: { month: '2026-10', days: [] } },
+    'GET /api/textbooks': { body: { textbooks: [] } },
+  });
+  window.history.replaceState(null, '', '/history');
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  const memo = await screen.findByLabelText<HTMLTextAreaElement>('Memo');
+  await waitFor(() => expect(memo.value).toBe('matrix'));
+  fireEvent.change(memo, { target: { value: 'matrix and vectors' } });
+  await waitFor(() => expect(window.history.state).toMatchObject({ unsavedGuard: true }));
+  return api;
+}
+
+// `history.back()` takes effect a moment later, so an undone navigation shows only after a wait.
+const settled = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+test('saving a changed edit ends on History and stays there (#763)', async () => {
+  const api = await changeAnEdit();
+  // jsdom drops a pending `back()` when the page replaces its entry (the notice does), a browser may
+  // not, so the call itself is checked too.
+  const back = vi.spyOn(window.history, 'back');
+  fireEvent.submit(screen.getByLabelText('Memo').closest('form')!);
+  expect(await screen.findByText('Updated')).toHaveAttribute('role', 'status');
+  await settled();
+  expect(window.location.pathname + window.location.search).toBe('/history');
+  expect(screen.getByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
+  expect(api.sent).toHaveLength(1);
+  expect(back).not.toHaveBeenCalled();
+  // One press of Back leaves History; the guard's entry is not left behind.
+  window.history.back();
+  await waitFor(() => expect(window.location.search).toBe('?edit=7'));
+  expect(window.history.state?.unsavedGuard).toBeFalsy();
+});
+
+test('discarding a changed edit ends on History and stays there (#763)', async () => {
+  const api = await changeAnEdit();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
+  await settled();
+  expect(window.location.pathname + window.location.search).toBe('/history');
+  expect(api.sent).toEqual([]);
+});
+
+test('the Study log menu link asks before it drops a changed edit (#763)', async () => {
+  await changeAnEdit();
+  const link = () =>
+    within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', {
+      name: 'Study log',
+    });
+  fireEvent.click(link());
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Leave without saving?' })).getByRole(
+      'button',
+      { name: 'Stay' },
+    ),
+  );
+  expect(window.location.search).toBe('?edit=7');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Memo').value).toBe('matrix and vectors');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(link());
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+  expect(await screen.findByRole('heading', { name: 'Add a study log' })).toBeInTheDocument();
+  await settled();
+  expect(window.location.pathname + window.location.search).toBe('/');
+});
+
+test('a page opened from the search during a changed edit stays open (#763)', async () => {
+  await changeAnEdit();
+  fireEvent.click(screen.getByRole('button', { name: 'Search this app' }));
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Search this app' }), {
+    target: { value: 'Reviews' },
+  });
+  fireEvent.click(await screen.findByRole('option', { name: 'Reviews' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Reviews' })).toBeInTheDocument();
+  await settled();
+  expect(window.location.pathname).toBe('/reviews');
 });
 
 test('the old stats address goes to the dashboard', async () => {
