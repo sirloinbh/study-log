@@ -11,6 +11,7 @@ import { TimeInput } from './picker-fields';
 import {
   crossesMidnight,
   formatMinutes,
+  plannedConflicts,
   previewMinutes,
   serviceClock,
   statusLabels,
@@ -56,6 +57,7 @@ export function StudyLogFormView({
   onCancel: () => void;
 }) {
   const minutes = previewMinutes(form.startTime, form.endTime);
+  const conflicts = plannedConflicts(form);
   const [finding, setFinding] = useState(false);
   const section = form.textbookId !== null && form.contentId !== null;
   // The select values '' and the numbers or words after it become null, a number or a boolean.
@@ -258,6 +260,10 @@ export function StudyLogFormView({
       <p className="duration wide" aria-live="polite">
         Study time <strong>{minutes === undefined ? '—' : formatMinutes(minutes)}</strong>
         {crossesMidnight(form.startTime, form.endTime) ? ' (ends the next day)' : ''}
+      </p>
+      <p className="wide text-body-sm" role="status">
+        {conflicts.length > 0 &&
+          `Planned logs do not count toward the goal, the statistics or reviews, but this one has ${conflicts.join(', ')}. Change Status to Done if the session took place.`}
       </p>
       <StickyActionBar className="wide">
         <BusyButton busy={action === 'save'} type="submit" disabled={busy}>
