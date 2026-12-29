@@ -16,6 +16,7 @@ import {
   type GoogleConfig,
   GoogleError,
 } from './google-calendar.js';
+import { logError } from './log-error.js';
 import { catchUp } from './schedules/index.js';
 import { inTransaction } from './sql.js';
 import { HttpError } from './standard/http.js';
@@ -260,12 +261,9 @@ export function syncRunner(
         queue.lastResult = result;
       })
       .catch((error: unknown) =>
-        console.error(
-          JSON.stringify({
-            event: 'calendar-sync-failed',
-            reason: error instanceof GoogleError ? error.message : 'unexpected',
-          }),
-        ),
+        logError('calendar-sync-failed', {
+          reason: error instanceof GoogleError ? error.message : 'unexpected',
+        }),
       )
       .finally(() => queue.pending--);
   };

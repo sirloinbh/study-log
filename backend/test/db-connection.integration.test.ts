@@ -48,8 +48,10 @@ test('losing database connections never ends the process', { skip: !url }, async
     await works();
     const entries = logged.filter((line) => line.includes('db_connection_error'));
     assert.equal(entries.length, 1, logged.join('\n'));
-    // Only these two fields, so nothing about the connection can reach the log with it.
-    assert.deepEqual(Object.keys(JSON.parse(entries[0]!) as object), ['event', 'message']);
+    // Only these fields, so nothing about the connection can reach the log with it.
+    const entry = JSON.parse(entries[0]!) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(entry), ['time', 'level', 'event', 'message']);
+    assert.equal(entry['level'], 'error');
     assert.ok(!entries[0]!.includes(url!), 'the log does not repeat the connection string');
   });
 
