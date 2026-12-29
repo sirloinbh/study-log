@@ -118,6 +118,13 @@ test(
         const limited = await call(`/api/glossary?q=${mark}&limit=1`);
         assert.equal((limited.data['entries'] as Entry[]).length, 1);
         assert.equal(limited.data['total'], 3, 'total counts the matches before the limit');
+        assert.deepEqual(await ids('&sort=title&limit=1&offset=1'), [term.id]);
+        const past = await call(`/api/glossary?q=${mark}&offset=3`);
+        assert.deepEqual(
+          past.data,
+          { entries: [], total: 3 },
+          'a page past the end keeps the total',
+        );
 
         // Options by title.
         const options = await call('/api/glossary/options');
