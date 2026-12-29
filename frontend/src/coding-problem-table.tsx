@@ -31,8 +31,7 @@ import { DetailDrawer } from './ui-local/drawer';
 import { FilterChip, FilterChipGroup } from './ui-local/filter-chip';
 import { NoFilterResults } from './ui-local/no-filter-results';
 import { setQueryParams, useQueryParam } from './ui-local/search-filters';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
-import type { UnsavedField } from './use-report-dirty';
+import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 const rowKey = (row: Pick<TableRow, 'site' | 'problemKey'>) => `${row.site}:${row.problemKey}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
@@ -91,6 +90,7 @@ export function CodingProblemTable({
   change,
   notice,
   onDrawer,
+  onDirty,
 }: {
   today: string;
   busy: boolean;
@@ -101,6 +101,8 @@ export function CodingProblemTable({
   notice: NoticeValue | undefined;
   /** Told which problem's drawer is on the page. */
   onDrawer: (key: string | undefined) => void;
+  /** Told whether the open drawer holds text that is not saved. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const table = useApiQuery<{ problems: TableRow[]; notes?: TopicNote[] }>(
     apiKey('/api/coding', 'table'),
@@ -151,6 +153,7 @@ export function CodingProblemTable({
   const [dirtyCode, setDirtyCode] = useState(false);
   const [unsavedAttempt, setUnsavedAttempt] = useState<UnsavedField>(false);
   const dirty = dirtyMemo || dirtyCode || unsavedAttempt !== false;
+  useReportDirty(dirty, onDirty);
   const [leaving, setLeaving] = useState<{ to: string | undefined }>();
   const drawerBody = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -432,7 +435,6 @@ export function CodingProblemTable({
             returnFocusRef={returnFocus}
             onConfirm={() => setOpen(leaving?.to)}
           />
-          <UnsavedChangesGuard dirty={dirty} />
         </DetailDrawer>
       )}
     </section>

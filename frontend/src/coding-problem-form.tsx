@@ -5,6 +5,7 @@ import {
   type AttemptDraft,
   codingLimits,
   emptyAttempt,
+  sameAttempt,
   type Site,
   siteLabels,
   type SolvedProblem,
@@ -14,6 +15,7 @@ import { AttemptFields } from './coding-attempt-fields';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
+import { useReportDirty } from './use-report-dirty';
 
 // Adds a problem together with its first attempt. `onSubmit` resolves when the problem is saved and
 // rejects with the server's message; the form is emptied only after it resolves.
@@ -24,6 +26,7 @@ export function CodingProblemForm({
   spinning,
   onSubmit,
   onLookup,
+  onDirty,
 }: {
   today: string;
   busy: boolean;
@@ -32,6 +35,8 @@ export function CodingProblemForm({
   onSubmit: (body: object) => Promise<boolean>;
   // Reads a Baekjoon problem from solved.ac; resolves to undefined when it could not.
   onLookup: (number: string) => Promise<SolvedProblem | undefined>;
+  /** Told whether the form holds text that is not saved. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const [site, setSite] = useState<Site>('baekjoon');
   const [problemKey, setProblemKey] = useState('');
@@ -39,7 +44,13 @@ export function CodingProblemForm({
   const [url, setUrl] = useState('');
   const [level, setLevel] = useState<number>();
   const [tags, setTags] = useState<string[]>([]);
-  const [draft, setDraft] = useState<AttemptDraft>(() => emptyAttempt(today));
+  // The attempt as the form opened with it, to tell whether it was changed.
+  const [blank, setBlank] = useState<AttemptDraft>(() => emptyAttempt(today));
+  const [draft, setDraft] = useState(blank);
+  useReportDirty(
+    [problemKey, title, url].some((text) => text.trim() !== '') || !sameAttempt(draft, blank),
+    onDirty,
+  );
 
   const submit = async (event: { preventDefault(): void }) => {
     event.preventDefault();
@@ -57,7 +68,9 @@ export function CodingProblemForm({
     setUrl('');
     setLevel(undefined);
     setTags([]);
-    setDraft(emptyAttempt(today));
+    const next = emptyAttempt(today);
+    setBlank(next);
+    setDraft(next);
   };
 
   const lookup = async () => {
