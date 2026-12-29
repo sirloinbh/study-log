@@ -9,6 +9,7 @@ import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { DeleteConfirm } from './delete-confirm';
+import { useDiscardQuestion } from './discard-question';
 import {
   bodyOf,
   emptyGlossaryForm,
@@ -29,6 +30,7 @@ import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import type { Textbook } from './textbook';
+import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
 
 const glossaryKey = apiKey('/api/glossary');
@@ -49,11 +51,21 @@ export function Glossary({ today }: { today: string }) {
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<GlossarySort>('newest');
   const [form, setForm] = useState<GlossaryForm>(() => emptyGlossaryForm(today));
-  const [editingId, setEditingId] = useState<number>();
+  // The form as it was opened, to tell unsaved changes (#767).
+  const [baseline, setBaseline] = useState(form);
+  // The entry being edited. Its kind is kept with it: the tab can show the other kind.
+  const [editing, setEditing] = useState<{ id: number; kind: GlossaryKind }>();
+  const editingId = editing?.id;
+  const formKind = editing?.kind ?? kind;
   const [deleting, setDeleting] = useState<GlossaryEntry>();
   const [notice, setNotice] = useState<Notice>();
   const [wantFocus, setWantFocus] = useState<string>();
   const { busy, action, run } = useActionBusy();
+  const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
+  const { ask, question } = useDiscardQuestion(
+    'glossary-title',
+    'What you typed in the form is not saved yet.',
+  );
   const client = useQueryClient();
 
   const filters: GlossaryFilters = { kind, q, textbookId, from, to, sort };
@@ -76,18 +88,22 @@ export function Glossary({ today }: { today: string }) {
   // An entry cannot relate to itself.
   const options = (optionsQuery.data?.options ?? []).filter((option) => option.id !== editingId);
 
+  // An entry to focus can still be loading (`openRelated`); the effect below waits for it.
+  const wantsEntry = wantFocus?.startsWith('glossary-') && wantFocus !== 'glossary-list';
   useEffect(() => {
-    if (!wantFocus || busy) return;
+    if (!wantFocus || wantsEntry || busy) return;
     setWantFocus(undefined);
     document.getElementById(wantFocus)?.focus?.();
-  }, [wantFocus, busy]);
+  }, [wantFocus, wantsEntry, busy]);
 
   const reload = () => {
     void client.invalidateQueries({ queryKey: glossaryKey });
   };
   const reset = () => {
-    setForm(emptyGlossaryForm(today));
-    setEditingId(undefined);
+    const empty = emptyGlossaryForm(today);
+    setForm(empty);
+    setBaseline(empty);
+    setEditing(undefined);
   };
   const changeKind = (next: GlossaryKind) => {
     setKind(next);
@@ -108,7 +124,7 @@ export function Glossary({ today }: { today: string }) {
         await write.mutateAsync({
           path: id === undefined ? '/api/glossary' : `/api/glossary/${id}`,
           method: id === undefined ? 'POST' : 'PUT',
-          body: bodyOf(kind, form),
+          body: bodyOf(formKind, form),
         });
         setNotice({ kind: 'status', text: id === undefined ? 'Added' : 'Updated' });
         reset();
@@ -135,16 +151,18 @@ export function Glossary({ today }: { today: string }) {
     });
 
   const edit = (entry: GlossaryEntry) => {
-    setEditingId(entry.id);
+    const opened = formOf(entry);
+    setEditing({ id: entry.id, kind: entry.kind });
     setNotice(undefined);
-    setForm(formOf(entry));
+    setForm(opened);
+    setBaseline(opened);
     document.getElementById('glossary-title')?.focus?.();
   };
 
   // A related entry of the other kind is on the other tab: switch to it, clear the filters that
-  // could hide it, then focus it once it is on the page.
+  // could hide it, then focus it once it is on the page. The form follows the tab, as in `changeKind`.
   const openRelated = (option: GlossaryOption) => {
-    if (option.kind !== kind) setKind(option.kind);
+    if (option.kind !== kind) changeKind(option.kind);
     setQ('');
     setTextbookId('');
     setFrom('');
@@ -152,13 +170,13 @@ export function Glossary({ today }: { today: string }) {
     setWantFocus(`glossary-${option.id}`);
   };
   useEffect(() => {
-    if (!wantFocus?.startsWith('glossary-') || wantFocus === 'glossary-list' || !entries) return;
+    if (!wantFocus || !wantsEntry || !entries) return;
     const element = document.getElementById(wantFocus);
     if (!element) return;
     setWantFocus(undefined);
     element.scrollIntoView?.({ block: 'center' });
     element.focus();
-  }, [wantFocus, entries]);
+  }, [wantFocus, wantsEntry, entries]);
 
   const filtered = q.trim() !== '' || textbookId !== '' || from !== '' || to !== '';
   const loadError = list.error?.message;
@@ -169,11 +187,11 @@ export function Glossary({ today }: { today: string }) {
         label="Glossary tab"
         options={kinds}
         value={kind}
-        onValueChange={changeKind}
+        onValueChange={(next) => next !== kind && ask(dirty, () => changeKind(next))}
       />
       <GlossaryFormCard
-        key={`${kind}-${editingId ?? 'new'}`}
-        kind={kind}
+        key={`${formKind}-${editingId ?? 'new'}`}
+        kind={formKind}
         form={form}
         editing={editingId !== undefined}
         textbooks={books}
@@ -186,8 +204,10 @@ export function Glossary({ today }: { today: string }) {
           setForm((current) => ({ ...current, ...change }));
         }}
         onSubmit={() => void save()}
-        onCancel={reset}
+        onCancel={() => ask(dirty, reset, 'glossary-title')}
       />
+      <UnsavedChangesGuard dirty={dirty} />
+      {question}
       <Notice notice={noticeOf(notice)} />
       <section className="card">
         <h2 id="glossary-list" tabIndex={-1}>
@@ -288,11 +308,16 @@ export function Glossary({ today }: { today: string }) {
                   key={entry.id}
                   entry={entry}
                   busy={busy}
-                  onEdit={() => edit(entry)}
+                  onEdit={() => ask(dirty, () => edit(entry), 'glossary-title')}
                   onDelete={() => setDeleting(entry)}
                   onOpenRelated={(id) => {
                     const option = entry.related.find((item) => item.id === id);
-                    if (option) openRelated(option);
+                    if (option)
+                      ask(
+                        dirty && option.kind !== kind,
+                        () => openRelated(option),
+                        `glossary-${option.id}`,
+                      );
                   }}
                 />
               ))}

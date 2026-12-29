@@ -173,3 +173,97 @@ test('the related picker reloads its options after an entry is added', async () 
     expect(api.requests.filter((r) => r.path === '/api/glossary/options').length).toBe(2),
   );
 });
+
+// #767: typed text is not replaced without a question, and an entry keeps its kind.
+const title = () => screen.getByLabelText<HTMLInputElement>('Title');
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const answer = async (name: string) => {
+  const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+  fireEvent.click(within(dialog).getByRole('button', { name }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+};
+
+test('a related link to the other kind asks during an edit, and saving keeps the kind', async () => {
+  const api = serve();
+  await open();
+  press('Edit: Mutex');
+  fireEvent.change(title(), { target: { value: 'Mutex lock' } });
+  press(/^Locks chapter ?\(textbook note\)$/);
+  await answer('Keep editing');
+  expect(title()).toHaveValue('Mutex lock');
+  expect(title()).toHaveFocus();
+  expect(screen.getByRole('radio', { name: 'Terms' })).toBeChecked();
+  fireEvent.submit(form());
+  const put = await api.requested((r) => r.method === 'PUT');
+  expect(put.path).toBe('/api/glossary/1');
+  expect(put.body).toMatchObject({ kind: 'term', title: 'Mutex lock' });
+});
+
+test('following a related link to the other kind ends the edit and focuses the entry', async () => {
+  const api = serve();
+  await open();
+  press('Edit: Mutex');
+  // Nothing was changed, so there is nothing to ask.
+  press(/^Locks chapter ?\(textbook note\)$/);
+  await waitFor(() => expect(document.activeElement?.id).toBe('glossary-2'));
+  expect(title()).toHaveValue('');
+  fireEvent.change(title(), { target: { value: 'New note' } });
+  fireEvent.submit(form());
+  // A new entry, not entry 1 saved as another kind.
+  expect(await api.requested((r) => r.method === 'POST')).toMatchObject({
+    path: '/api/glossary',
+    body: { kind: 'textbook', title: 'New note' },
+  });
+  expect(api.sent.some((r) => r.method === 'PUT')).toBe(false);
+});
+
+test('a tab switch asks while the form has unsaved text', async () => {
+  serve();
+  await open();
+  fireEvent.change(title(), { target: { value: 'Semaphore' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Textbook notes' }));
+  await answer('Keep editing');
+  expect(title()).toHaveValue('Semaphore');
+  expect(screen.getByRole('radio', { name: 'Terms' })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: 'Textbook notes' }));
+  await answer('Discard');
+  expect(screen.getByRole('radio', { name: 'Textbook notes' })).toBeChecked();
+  expect(title()).toHaveValue('');
+});
+
+test('Edit on an entry and Cancel ask while the form has unsaved text', async () => {
+  serve();
+  await open();
+  fireEvent.change(title(), { target: { value: 'Semaphore' } });
+  press('Edit: Mutex');
+  await answer('Discard');
+  expect(title()).toHaveValue('Mutex');
+  expect(title()).toHaveFocus();
+  fireEvent.change(title(), { target: { value: 'Mutex 2' } });
+  press('Cancel');
+  await answer('Keep editing');
+  expect(title()).toHaveValue('Mutex 2');
+  press('Cancel');
+  await answer('Discard');
+  expect(title()).toHaveValue('');
+  // An unchanged edit is cancelled at once.
+  press('Edit: Mutex');
+  press('Cancel');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(title()).toHaveValue('');
+});
+
+test('leaving the page asks only while the form has unsaved text', async () => {
+  serve();
+  await open();
+  const leave = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(leave()).toBe(false);
+  fireEvent.change(title(), { target: { value: 'Semaphore' } });
+  expect(leave()).toBe(true);
+  fireEvent.change(title(), { target: { value: '' } });
+  expect(leave()).toBe(false);
+});
