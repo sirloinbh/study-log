@@ -21,6 +21,8 @@ export type StudyLog = {
   understanding: number | null;
   goalAchieved: boolean | null;
   studyType: StudyType;
+  // Changes with every write of the log; a save sends back the one it was opened with (#768).
+  version: string;
 };
 
 export type StudyLogForm = Pick<

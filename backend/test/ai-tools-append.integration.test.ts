@@ -85,8 +85,21 @@ test(
     try {
       // The first append goes into an empty memo with no leading blank lines; the next one is
       // added after a blank line; nothing is overwritten.
+      const read = async () => {
+        const answer = await fetch(`http://127.0.0.1:${address.port}/api/study-logs/${logId}`);
+        return ((await answer.json()) as { studyLog: { version: string } }).studyLog;
+      };
+      const beforeAppend = await read();
       const first = await call('append_study_log_memo', { studyLogId: logId, text: ' First ' });
       assert.equal(first.status, 200);
+      // #768: a form opened before the append cannot write the memo without it.
+      const stale = await fetch(`http://127.0.0.1:${address.port}/api/study-logs/${logId}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...beforeAppend, memo: 'typed before' }),
+      });
+      assert.equal(stale.status, 409);
+      assert.equal(await memo(), 'First');
       assert.deepEqual(((await first.json()) as { result: unknown }).result, {
         studyLogId: logId,
         addedCharacters: 5,

@@ -22,6 +22,7 @@ export const studyLogSchema = z.object({
   goalAchieved: z.boolean().nullable(),
   studyType: z.enum(studyTypes),
   finishedContentIds: z.array(z.int()),
+  version: z.string().describe('Changes with every write; send it back on PUT'),
 });
 
 export const studyLogResponse = z.object({ studyLog: studyLogSchema });
