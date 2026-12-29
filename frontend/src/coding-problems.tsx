@@ -13,6 +13,7 @@ import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiMutation } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
+import { useSearchTarget } from './search-target';
 import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
 
@@ -21,7 +22,19 @@ type Notice = { kind: 'status' | 'alert'; text: string; drawer?: string | undefi
 
 // The coding problem log (#368): the problems as tables by difficulty with the status set from the
 // row (#555), add a problem with its first attempt, and the imports.
-export function CodingProblems({ today }: { today: string }) {
+export function CodingProblemsPage({ today }: { today: string }) {
+  // The table reads `?q=` itself. The key tells it to come into view when a search result brought it (#786).
+  const { params, key } = useSearchTarget();
+  return <CodingProblems today={today} searchKey={params.get('q') ? key : undefined} />;
+}
+
+export function CodingProblems({
+  today,
+  searchKey,
+}: {
+  today: string;
+  searchKey?: string | undefined;
+}) {
   const client = useQueryClient();
   // A study log made from an attempt can make a review due.
   const refreshDue = useRefreshDueReviews();
@@ -169,6 +182,7 @@ export function CodingProblems({ today }: { today: string }) {
       </section>
 
       <CodingProblemTable
+        searchKey={searchKey}
         today={today}
         busy={busy}
         action={action}

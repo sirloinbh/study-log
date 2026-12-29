@@ -8,6 +8,7 @@ export function ContentsTree({
   nodes,
   parentId,
   openId,
+  foundId,
   deletingId,
   busy,
   onMove,
@@ -20,6 +21,8 @@ export function ContentsTree({
   nodes: ContentNode[];
   parentId: number | null;
   openId: number | undefined;
+  /** The entry a search result opened (#786). */
+  foundId: number | undefined;
   deletingId: number | undefined;
   busy: boolean;
   onMove: (siblings: ContentNode[], index: number, step: -1 | 1, parentId: number | null) => void;
@@ -35,7 +38,14 @@ export function ContentsTree({
         const label = contentLabel(node);
         return (
           <li key={node.id}>
-            <div className={openId === node.id ? 'content-row editing' : 'content-row'}>
+            <div
+              id={`content-${node.id}`}
+              tabIndex={-1}
+              aria-current={foundId === node.id ? 'true' : undefined}
+              className={
+                openId === node.id || foundId === node.id ? 'content-row editing' : 'content-row'
+              }
+            >
               <span className="content-label">{label}</span>
               <div className="log-actions">
                 <Button
@@ -98,6 +108,7 @@ export function ContentsTree({
                 nodes={node.children}
                 parentId={node.id}
                 openId={openId}
+                foundId={foundId}
                 deletingId={deletingId}
                 busy={busy}
                 onMove={onMove}

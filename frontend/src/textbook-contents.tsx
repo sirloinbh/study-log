@@ -13,6 +13,7 @@ import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { readPdfToc } from './pdf-import';
 import { pdfSizeLimit } from './pdf-toc';
+import { useReveal } from './search-target';
 import { contentLabel, type ContentNode } from './textbook';
 import { parseToc, tocLimits, tocProblems } from './toc';
 import { useActionBusy } from './use-action-busy';
@@ -38,8 +39,11 @@ type Editor = {
 export function TextbookContents({
   textbookId,
   onTree,
+  target,
 }: {
   textbookId: number;
+  /** The section a search result opened (#786). */
+  target?: { key: string; sectionId: number } | undefined;
   onTree?: (shown: {
     textbookId: number;
     tree?: ContentNode[] | undefined;
@@ -82,6 +86,7 @@ export function TextbookContents({
   const write = useApiMutation<unknown, ApiRequest>((request) => request);
 
   const tree = query.data?.contents;
+  useReveal(tree && target ? `content-${target.sectionId}` : undefined, target?.key);
   const error = query.error?.message;
   const open = editor?.textbookId === textbookId ? editor : undefined;
   const deletingId = deleting?.textbookId === textbookId ? deleting.id : undefined;
@@ -362,6 +367,7 @@ export function TextbookContents({
           nodes={tree}
           parentId={null}
           openId={open?.id}
+          foundId={target?.sectionId}
           deletingId={deletingId}
           busy={busy}
           onMove={(siblings, index, step, parentId) => void move(siblings, index, step, parentId)}

@@ -53,8 +53,24 @@ test('the search asks for the word patterns and answers { results } of content r
       asked.push({ text, params });
       return Promise.resolve({
         rows: [
-          { title: 'Linear algebra', path: '/textbooks', snippet: 'Textbook · Strang' },
-          { title: 'x'.repeat(100), path: '/?edit=7', snippet: 'Study log · 2026-11-10 · done' },
+          {
+            title: 'Linear algebra',
+            path: '/textbooks',
+            params: { book: 3 },
+            snippet: 'Textbook · Strang',
+          },
+          {
+            title: 'x'.repeat(100),
+            path: '/',
+            params: { edit: 7 },
+            snippet: 'Study log · 2026-11-10 · done',
+          },
+          {
+            title: 'A+B & C',
+            path: '/coding',
+            params: { q: 'A+B & C' },
+            snippet: 'Coding problem',
+          },
         ],
       });
     },
@@ -67,7 +83,7 @@ test('the search asks for the word patterns and answers { results } of content r
     assert.deepEqual(data['results'], [
       {
         title: 'Linear algebra',
-        href: '/textbooks',
+        href: '/textbooks?book=3',
         kind: 'content',
         snippet: 'Textbook · Strang',
       },
@@ -76,6 +92,12 @@ test('the search asks for the word patterns and answers { results } of content r
         href: '/?edit=7',
         kind: 'content',
         snippet: 'Study log · 2026-11-10 · done',
+      },
+      {
+        title: 'A+B & C',
+        href: '/coding?q=A%2BB+%26+C',
+        kind: 'content',
+        snippet: 'Coding problem',
       },
     ]);
   });

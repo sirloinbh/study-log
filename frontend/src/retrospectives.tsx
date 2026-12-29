@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
-import { addDays } from './components/period-nav/periods';
+import { addDays, readDateParam } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
@@ -22,6 +22,7 @@ import {
   type RetrospectivePeriod,
   shiftPeriod,
 } from './retrospective';
+import { useArrival, useReveal, useSearchTarget } from './search-target';
 import { formatMinutes } from './study-logs-data';
 import { StudyPattern } from './study-pattern';
 import { AutosaveIndicator } from './ui-local/autosave-indicator';
@@ -36,10 +37,29 @@ type Notice = { kind: 'status' | 'error'; text: string } | undefined;
 
 // Weekly and monthly retrospectives (#19): one per period, written next to a summary of that
 // period's study, plus the latest ones to open again.
-export function Retrospectives({ today }: { today: string }) {
-  const [kind, setKind] = useState<RetrospectiveKind>('weekly');
+type Target = { key: string; kind: RetrospectiveKind; date: string };
+
+export function RetrospectivesPage({ today }: { today: string }) {
+  const { params, key } = useSearchTarget();
+  const kind = params.get('kind');
+  const target: Target | undefined =
+    kind === 'weekly' || kind === 'monthly'
+      ? { key, kind, date: readDateParam(params, today) }
+      : undefined;
+  return <Retrospectives today={today} target={target} />;
+}
+
+export function Retrospectives({
+  today,
+  target,
+}: {
+  today: string;
+  /** The period the address names (a search result, #786). */
+  target?: Target | undefined;
+}) {
+  const [kind, setKind] = useState<RetrospectiveKind>(target?.kind ?? 'weekly');
   // Any date inside the shown period.
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(target?.date ?? today);
   // Unsaved text, tagged with its period (kind and first day) so another period never shows it
   // and coming back to this one does.
   // Unsaved texts by period (kind and first day), also kept in this browser (#659), so every period keeps its own text
@@ -121,6 +141,15 @@ export function Retrospectives({ today }: { today: string }) {
     setConfirming(false);
     setNotice(undefined);
   };
+
+  // The text typed for the period on the page is kept with that period.
+  useArrival(target, (next) => go(next.kind, next.date));
+  useReveal(
+    target && period?.kind === target.kind && period.from <= target.date && target.date <= period.to
+      ? 'retro-heading'
+      : undefined,
+    target?.key,
+  );
 
   const change = async (name: string, request: () => Promise<void>) => {
     if (!period) return;

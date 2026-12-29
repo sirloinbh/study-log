@@ -10,6 +10,7 @@ import { type NewSchedule, type Notice, ScheduleCreateForm } from './schedule-cr
 import { type Moving, ScheduleDays } from './schedule-days';
 import { type Renaming, ScheduleDetailView } from './schedule-detail';
 import { ScheduleList } from './schedule-list';
+import { idParam, useArrival, useReveal, useSearchTarget } from './search-target';
 import { useActionBusy } from './use-action-busy';
 
 // Study schedules (#35): a form that makes one from a period and daily hours, the schedules there
@@ -18,7 +19,16 @@ import { useActionBusy } from './use-action-busy';
 // This file holds the state and the requests; what is on screen is in the schedule-*.tsx files.
 const listKey = apiKey('/api/schedules');
 
-export function Schedules({ today }: { today: string }) {
+// The schedule the address names (a search result, #786).
+type Target = { key: string; id: number };
+
+export function SchedulesPage({ today }: { today: string }) {
+  const { params, key } = useSearchTarget();
+  const id = idParam(params, 'schedule');
+  return <Schedules today={today} target={id === undefined ? undefined : { key, id }} />;
+}
+
+export function Schedules({ today, target }: { today: string; target?: Target | undefined }) {
   const client = useQueryClient();
   const [pickedId, setPickedId] = useState<number>();
   const [confirming, setConfirming] = useState<number>();
@@ -247,12 +257,21 @@ export function Schedules({ today }: { today: string }) {
     });
   };
 
-  const pick = (id: number) => {
+  const show = (id: number) => {
     setPickedId(id);
     setConfirming(undefined);
     clearNotices();
     setMoving(undefined);
     setRenaming(undefined);
+  };
+  useArrival(target, ({ id }) => show(id));
+  useReveal(
+    target && shownDetail?.schedule.id === target.id ? 'schedule-heading' : undefined,
+    target?.key,
+  );
+
+  const pick = (id: number) => {
+    show(id);
     // Also the way to try again after its days could not be read: the shown error leaves while
     // they are read, so a second failure is announced anew. A schedule newly picked reads its own
     // days as it is shown.

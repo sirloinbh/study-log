@@ -52,48 +52,60 @@ export const wordPatterns = (query: string) =>
 
 const flat = (column: string) => `left(regexp_replace(${column}, '\\s+', ' ', 'g'), 80)`;
 
-// Each branch: a sort time, a title, the screen path, a snippet and the text the words are looked up in.
-// The app has one address per page, not per record, so a textbook, content or exercise opens the Textbooks page.
+// Each branch: a sort time, a title, the screen path, the parameters that name the record there (#786), a snippet and the
+// text the words are looked up in. A coding problem is named by the search of its page, which takes a title.
 const BRANCHES = `
   SELECT l.updated_at AS recorded, 'l' || l.id AS key,
          coalesce(nullif(${flat('l.memo')}, ''), 'Study log ' || l.study_date) AS title,
-         '/?edit=' || l.id AS path,
+         '/' AS path, jsonb_build_object('edit', l.id) AS params,
          'Study log · ' || l.study_date || ' · ' || l.status AS snippet,
          l.memo AS haystack
     FROM study_logs l
   UNION ALL
-  SELECT updated_at, 't' || id, title, '/textbooks',
+  SELECT updated_at, 't' || id, title, '/textbooks', jsonb_build_object('book', id),
          concat_ws(' · ', 'Textbook', nullif(author, ''), nullif(edition, '')),
          concat_ws(' ', title, author, edition)
     FROM textbooks
   UNION ALL
   SELECT c.updated_at, 'c' || c.id, c.title, '/textbooks',
+         jsonb_build_object('book', c.textbook_id, 'section', c.id),
          'Content · ' || t.title, concat_ws(' ', c.number, c.title)
     FROM textbook_contents c JOIN textbooks t ON t.id = c.textbook_id
   UNION ALL
   SELECT e.updated_at, 'e' || e.id, coalesce(nullif(${flat('e.body')}, ''), 'Exercise ' || e.number),
-         '/textbooks', 'Exercise ' || e.number || ' · ' || t.title, concat_ws(' ', e.number, e.body)
+         '/textbooks',
+         jsonb_build_object('book', e.textbook_id, 'section', e.content_id, 'exercise', e.id),
+         'Exercise ' || e.number || ' · ' || t.title, concat_ws(' ', e.number, e.body)
     FROM exercises e JOIN textbooks t ON t.id = e.textbook_id
   UNION ALL
   SELECT updated_at, 'r' || id, ${flat('body')}, '/retrospectives',
+         jsonb_build_object('kind', kind, 'date', period_start),
          'Retrospective · ' || kind || ' · ' || period_start, body
     FROM retrospectives
   UNION ALL
-  SELECT updated_at, 'p' || id, title, '/coding', 'Coding problem · ' || site,
+  SELECT updated_at, 'p' || id, title, '/coding', jsonb_build_object('q', title), 'Coding problem · ' || site,
          concat_ws(' ', title, problem_key)
     FROM coding_problems
   UNION ALL
-  SELECT updated_at, 's' || id, title, '/schedules', 'Schedule · ' || start_date, title
+  SELECT updated_at, 's' || id, title, '/schedules', jsonb_build_object('schedule', id), 'Schedule · ' || start_date, title
     FROM schedules`;
 
-type Row = { title: string; path: string; snippet: string };
+type Row = {
+  title: string;
+  path: string;
+  params: Record<string, string | number>;
+  snippet: string;
+};
+
+const address = ({ path, params }: Row) =>
+  `${path}?${new URLSearchParams(Object.entries(params).map(([name, value]) => [name, String(value)]))}`;
 
 export function contentSearchRoutes(pool: Pool) {
   const router = Router();
   router.get('/', async (req, res) => {
     const { q } = contentSearchQuery.parse(req.query);
     const { rows } = await pool.query<Row>(
-      `SELECT title, path, snippet FROM (${BRANCHES}) AS records
+      `SELECT title, path, params, snippet FROM (${BRANCHES}) AS records
         WHERE haystack ILIKE ALL ($1::text[])
         ORDER BY recorded DESC, key DESC LIMIT ${MAX_RESULTS}`,
       [wordPatterns(q)],
@@ -104,7 +116,7 @@ export function contentSearchRoutes(pool: Pool) {
           row.title.length > MAX_TITLE_LENGTH
             ? `${row.title.slice(0, MAX_TITLE_LENGTH - 1)}…`
             : row.title,
-        href: row.path,
+        href: address(row),
         kind: 'content',
         snippet: row.snippet,
       })),
