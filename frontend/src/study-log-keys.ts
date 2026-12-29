@@ -7,6 +7,9 @@ import { apiKey } from './lib/query';
 // invalidates these, so the other cards on the page read again without a counter prop (#579).
 export const studyLogKeys = [apiKey('/api/study-logs'), apiKey('/api/study-logs/calendar')];
 
+// One log, as the edit form reads it.
+export const studyLogKey = (id: number | undefined) => apiKey('/api/study-logs', 'one', id);
+
 export function useRefreshStudyLogs() {
   const client = useQueryClient();
   return () => {
