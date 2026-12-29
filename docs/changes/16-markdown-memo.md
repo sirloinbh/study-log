@@ -80,7 +80,7 @@ Organize study notes in Markdown so they are easy to read. Even if a script gets
 
 - It supports only CommonMark. GFM syntax such as tables, strikethrough, and task lists needs installing `remark-gfm`, so I left it out of this scope (a new package install needs the user's confirmation).
 - The bundle grew by 39 kB gzip. If needed, the note renderer can be split with lazy loading (`React.lazy`). But the test harness does not support Suspense, so I did not do it this time.
-- External image addresses are loaded as they are. Whether to block images is a separate decision.
+- The deployed page may load images only from its own address and two avatar hosts (`img-src` in `frontend/nginx.conf`). Any other image in a memo is a link with its alt text (#788).
 
 ## Review
 
