@@ -73,3 +73,52 @@ test('a form that turns clean takes the guard off, so Back needs one press (#660
   await waitFor(() => expect(window.location.pathname).toBe('/earlier'));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+// A guard of an earlier test may still be going back, and a hash link is reported a moment later.
+const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+test('a link to the same page with another search part asks (#763)', async () => {
+  await settled();
+  window.history.pushState(null, '', '/form?edit=7');
+  render(
+    <MemoryRouter>
+      <UnsavedChangesGuard dirty />
+      <a href="/form">New form</a>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'New form' }));
+  expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+});
+
+test('a hash link such as the skip link does not ask, and Back still does (#763)', async () => {
+  await settled();
+  window.history.pushState(null, '', '/form');
+  render(
+    <MemoryRouter>
+      <UnsavedChangesGuard dirty />
+      <a href="#main">Skip</a>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Skip' }));
+  await settled();
+  expect(window.location.hash).toBe('#main');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  // The first Back only takes the hash off; the next one would leave.
+  window.history.back();
+  await waitFor(() => expect(window.location.hash).toBe(''));
+  await settled();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  window.history.back();
+  expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/form');
+});
+
+test('Back asks on a page reached through a guard entry left in the history (#763)', async () => {
+  window.history.pushState(null, '', '/earlier');
+  // What a navigation made by code leaves behind: the guard entry of a form that is gone.
+  window.history.pushState({ unsavedGuard: true }, '', '/form');
+  render(app(true));
+  window.history.back();
+  expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/form');
+});

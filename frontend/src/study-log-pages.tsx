@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { StudyHistory } from './study-history';
 import { StudyLogs } from './study-logs';
+import { onSentinel } from './ui-local/unsaved-sentinel';
 
 // The two pages that share a log (#478). Editing a log on the History page opens the Study log page
 // with `?edit=<id>`; saving or cancelling the edit goes back to History.
@@ -20,7 +21,10 @@ export function StudyLogPage({ today }: { today: string }) {
       today={today}
       editId={editId}
       onEditEnd={(saved) =>
-        void navigate(historyPath, saved ? { state: { notice: saved } } : undefined)
+        void navigate(historyPath, {
+          replace: onSentinel(),
+          ...(saved ? { state: { notice: saved } } : {}),
+        })
       }
     />
   );

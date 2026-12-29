@@ -3,11 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router';
 
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
+import { onSentinel } from './unsaved-sentinel';
 
 // Asks before leaving while `dirty`: closing or reloading the tab (the browser's own prompt), following a link inside the
 // app (a dialog) and the browser's Back button (a dialog). The app uses a plain BrowserRouter, which cannot block a
 // navigation, so links are caught on click, and Back is caught by keeping one extra history entry (a sentinel) on top of
 // the page while the form is dirty: Back removes the sentinel and lands on the same page, where the dialog opens.
+//
+// Not caught: a navigation made by code, such as a result picked in the search dialog. That needs a hook in the shared
+// SearchDialog (sirloinbh/design-system#404, #763).
 export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
   // Inside the app there is always a router; a screen rendered alone (a test, a story) has none and just follows the link.
   return useInRouterContext() ? (
@@ -28,26 +32,48 @@ function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
   const opener = useRef<HTMLElement | null>(null);
   // Whether the sentinel entry is on top of the history, and whether the page is being left on purpose.
   const sentinel = useRef(false);
+  // The address of that entry, to tell a hash link (same page, another hash) from a press of Back.
+  const sentinelUrl = useRef('');
   const leaving = useRef(false);
+  // A sentinel is being taken off; the browser does that a moment after `history.back()` returns.
+  const removing = useRef(false);
   const pushSentinel = () => {
     window.history.pushState(
       { ...(window.history.state as object | null), unsavedGuard: true },
       '',
     );
     sentinel.current = true;
+    sentinelUrl.current = window.location.href;
   };
 
   useEffect(() => {
     if (!dirty) return;
     leaving.current = false;
+    // Back can land on a sentinel that a navigation left in the history. It is an ordinary entry now: without this, the
+    // next press of Back would look like that old sentinel being removed, and would not ask.
+    if (onSentinel() && !removing.current)
+      window.history.replaceState(
+        { ...(window.history.state as object | null), unsavedGuard: false },
+        '',
+      );
     pushSentinel();
     const onPop = () => {
+      if (!sentinel.current) return;
       // Still on a sentinel entry (an older one being removed): not a press of Back from this page.
-      if (
-        !sentinel.current ||
-        (window.history.state as { unsavedGuard?: boolean } | null)?.unsavedGuard
-      )
+      if (onSentinel()) {
+        sentinelUrl.current = window.location.href;
         return;
+      }
+      // A hash link adds an entry of its own and is reported like Back: that entry becomes the sentinel (#763).
+      const url = window.location.href;
+      if (url !== sentinelUrl.current && url.split('#')[0] === sentinelUrl.current.split('#')[0]) {
+        window.history.replaceState(
+          { ...(window.history.state as object | null), unsavedGuard: true },
+          '',
+        );
+        sentinelUrl.current = url;
+        return;
+      }
       sentinel.current = false;
       setTarget('back');
     };
@@ -60,8 +86,9 @@ function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
       if (link.target && link.target !== '_self') return;
       if (link.origin !== window.location.origin || link.hasAttribute('download')) return;
       const to = link.pathname + link.search + link.hash;
-      // A link to the page being edited (the skip link, the same address) leaves nothing behind.
-      if (link.pathname === window.location.pathname) return;
+      // A link to the page being edited (the skip link, the same address) leaves nothing behind. The search part counts:
+      // `/?edit=7` and `/` are different forms.
+      if (link.pathname + link.search === window.location.pathname + window.location.search) return;
       event.preventDefault();
       event.stopPropagation();
       opener.current = link;
@@ -74,11 +101,14 @@ function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('click', onClick, true);
-      // The form is clean again (saved): take the sentinel off, so Back needs one press.
-      if (sentinel.current && !leaving.current) {
-        sentinel.current = false;
+      // The form is clean again (saved): take the sentinel off, so Back needs one press. When the page has already gone
+      // somewhere else, the sentinel is no longer on top and going back would undo that navigation (#763).
+      if (sentinel.current && !leaving.current && onSentinel()) {
+        removing.current = true;
+        window.addEventListener('popstate', () => (removing.current = false), { once: true });
         window.history.back();
       }
+      sentinel.current = false;
     };
     // `pushSentinel` only touches refs and the history.
   }, [dirty]);
