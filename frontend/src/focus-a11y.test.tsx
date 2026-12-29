@@ -42,7 +42,7 @@ test('Edit on a study log moves focus to the date field', async () => {
     },
   });
   render(<StudyLogScreen today="2026-10-23" />);
-  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Edit log/ }))[0]!);
   await waitFor(() => expect(document.activeElement?.id).toBe('study-log-date'));
 });
 

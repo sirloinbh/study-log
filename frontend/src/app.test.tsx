@@ -231,7 +231,7 @@ test('Edit on the History page opens the Study log form with that log, and savin
   expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
   // The Study log page has no recent list: the form is not on this page.
   expect(screen.queryByLabelText('Memo')).toBeNull();
-  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Edit log/ }))[0]!);
   expect(await screen.findByRole('heading', { level: 1, name: 'Study log' })).toBeInTheDocument();
   expect(window.location.search).toBe('?edit=7');
   await waitFor(() =>
@@ -279,7 +279,7 @@ async function changeAnEdit() {
   });
   window.history.replaceState(null, '', '/history');
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Edit log/ }))[0]!);
   const memo = await screen.findByLabelText<HTMLTextAreaElement>('Memo');
   await waitFor(() => expect(memo.value).toBe('matrix'));
   fireEvent.change(memo, { target: { value: 'matrix and vectors' } });

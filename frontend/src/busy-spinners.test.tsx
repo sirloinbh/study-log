@@ -46,7 +46,7 @@ const spinners = () => document.querySelectorAll('[data-slot="spinner"]');
 test('saving spins on the save button only, and stops when done', async () => {
   const release = heldServer([log]);
   render(<StudyLogScreen today={today} />);
-  await screen.findByRole('button', { name: /Delete log/ });
+  await screen.findAllByRole('button', { name: /Delete log/ });
   fireEvent.submit(document.querySelector('form')!);
   const save = document.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
   await waitFor(() => expect(save.disabled).toBe(true));
@@ -59,7 +59,7 @@ test('saving spins on the save button only, and stops when done', async () => {
 test('deleting spins on the confirm button, not on save', async () => {
   const release = heldServer([log]);
   render(<StudyLogScreen today={today} />);
-  fireEvent.click(await screen.findByRole('button', { name: /Delete log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Delete log/ }))[0]!);
   const confirm = await screen.findByRole('button', { name: 'Delete' });
   fireEvent.click(confirm);
   await waitFor(() => expect(spinners().length).toBe(1));

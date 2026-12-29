@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { type ReactNode, useState } from 'react';
 
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
+import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
+import type { NoticeValue } from './lib/use-notice';
 import { Memo } from './memo';
 import {
   calendarCells,
@@ -17,7 +19,20 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Study log calendar (#17): a month of days with the time studied, and the logs of the picked
 // day. It reads again when study log queries are invalidated (a save or a delete).
-export function Calendar({ today }: { today: string }) {
+export function Calendar({
+  today,
+  headingId,
+  notice,
+  actions,
+}: {
+  today: string;
+  /** The id of the heading over the logs, which gets the focus after a delete. */
+  headingId?: string | undefined;
+  /** What a delete made from this list did. */
+  notice?: NoticeValue | undefined;
+  /** The edit and delete buttons of a log. */
+  actions?: ((log: StudyLog) => ReactNode) | undefined;
+}) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   // One cached answer per month and per day, so a slow answer for another one never shows here.
@@ -122,7 +137,10 @@ export function Calendar({ today }: { today: string }) {
         </div>
       )}
       <div>
-        <h3 className="mt-4 mb-2 text-body-sm">Logs for {selected}</h3>
+        <h3 id={headingId} tabIndex={-1} className="mt-4 mb-2 text-body-sm">
+          Logs for {selected}
+        </h3>
+        <Notice notice={notice} />
         {logsError ? (
           <p role="alert" className="error">
             Could not load the logs: {logsError}
@@ -144,6 +162,7 @@ export function Calendar({ today }: { today: string }) {
                   {log.studyType === 'review' && <span className="badge">Review</span>}
                 </div>
                 {log.memo && <Memo text={log.memo} />}
+                {actions?.(log)}
               </li>
             ))}
           </ul>
