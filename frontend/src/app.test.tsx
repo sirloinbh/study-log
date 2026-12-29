@@ -88,6 +88,19 @@ test('each page has its own address and is marked in the main menu', async () =>
   }
 });
 
+test('each page sets its own document title (#777)', async () => {
+  server({ body: { today: '2026-10-26' } });
+  render(<App />);
+  await waitFor(() => expect(document.title).toBe('Study log - Study Log'));
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  // Level draws its own header.
+  for (const label of ['History', 'Glossary', 'Level', 'Settings']) {
+    fireEvent.click(within(menu).getByRole('link', { name: label }));
+    await waitFor(() => expect(document.title).toBe(`${label} - Study Log`));
+    expect(document.querySelectorAll('title')).toHaveLength(1);
+  }
+});
+
 // #535: the page container rule in style.css gives cards a 960px width, a 20px gap and 16px headings.
 // Algorithms, Settings and the Week and 12 weeks views were outside it, so their cards touched.
 const pageContainer =
