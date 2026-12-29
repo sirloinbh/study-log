@@ -1,5 +1,7 @@
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 
+import { awsRequestHandler, withinTime } from './aws-timeout.js';
+
 export type ReminderEmail = { to: string; from: string; subject: string; text: string };
 export type ReminderSender = (email: ReminderEmail) => Promise<void>;
 
@@ -16,24 +18,31 @@ export function sesCredentials(env: NodeJS.ProcessEnv = process.env) {
 export function sesSender(
   region = process.env['SES_REGION'] || process.env['AWS_REGION'],
   credentials = sesCredentials(),
+  given?: Pick<SESv2Client, 'send'>,
+  // How long one email may take, retries included (#780).
+  limitMs = 20_000,
 ): ReminderSender {
-  let client: SESv2Client | undefined;
+  let client = given;
   return async ({ to, from, subject, text }) => {
-    client ??= new SESv2Client({
+    const ses = (client ??= new SESv2Client({
+      requestHandler: awsRequestHandler,
       ...(region === undefined ? {} : { region }),
       ...(credentials === undefined ? {} : { credentials }),
-    });
-    await client.send(
-      new SendEmailCommand({
-        FromEmailAddress: from,
-        Destination: { ToAddresses: [to] },
-        Content: {
-          Simple: {
-            Subject: { Data: subject, Charset: 'UTF-8' },
-            Body: { Text: { Data: text, Charset: 'UTF-8' } },
+    }));
+    await withinTime(limitMs, (options) =>
+      ses.send(
+        new SendEmailCommand({
+          FromEmailAddress: from,
+          Destination: { ToAddresses: [to] },
+          Content: {
+            Simple: {
+              Subject: { Data: subject, Charset: 'UTF-8' },
+              Body: { Text: { Data: text, Charset: 'UTF-8' } },
+            },
           },
-        },
-      }),
+        }),
+        options,
+      ),
     );
   };
 }

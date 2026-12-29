@@ -187,7 +187,8 @@ test('S3 storage sends to the configured bucket and explains SDK failures (#28)'
     ['CredentialsProviderError', 503, /credentials/],
     ['AccessDenied', 503, /refused the server credentials/],
     ['NoSuchBucket', 503, /FILE_BUCKET/],
-    ['TimeoutError', 502, /File storage error/],
+    ['TimeoutError', 502, /did not answer in time/],
+    ['SlowDown', 502, /File storage error/],
   ];
   for (const [name, status, message] of cases) {
     failWith = name;
