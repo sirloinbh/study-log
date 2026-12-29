@@ -39,7 +39,7 @@ const show = () => fireEvent.click(screen.getByRole('button', { name: '#7 show a
 
 test('nothing is requested until the panel is opened, then the history is listed newest first', async () => {
   const api = serve();
-  render(<ExerciseAttempts exerciseId={7} label="#7" />);
+  render(<ExerciseAttempts exerciseId={7} label="#7" onDirty={() => {}} />);
   expect(api.requests).toHaveLength(0);
   show();
   const items = await screen.findAllByRole('listitem');
@@ -51,7 +51,7 @@ test('nothing is requested until the panel is opened, then the history is listed
 
 test('a result is recorded with the hint flag, then the list reloads', async () => {
   const api = serve([]);
-  render(<ExerciseAttempts exerciseId={7} label="#7" />);
+  render(<ExerciseAttempts exerciseId={7} label="#7" onDirty={() => {}} />);
   show();
   expect(await screen.findByText('No attempts yet')).toBeInTheDocument();
   fireEvent.click(screen.getByLabelText('I used a hint'));
@@ -70,7 +70,7 @@ test('a result is recorded with the hint flag, then the list reloads', async () 
 
 test('deleting an attempt asks first, then removes it', async () => {
   const api = serve();
-  render(<ExerciseAttempts exerciseId={7} label="#7" />);
+  render(<ExerciseAttempts exerciseId={7} label="#7" onDirty={() => {}} />);
   show();
   fireEvent.click(await screen.findByRole('button', { name: '#7 delete attempt of 2026-11-01' }));
   expect(api.sent).toHaveLength(0);
@@ -86,7 +86,7 @@ test('a failed record is announced', async () => {
     'GET /api/exercises/7/attempts': { body: { attempts: [] } },
     'POST /api/exercises/7/attempts': { status: 404, body: { error: 'Exercise not found' } },
   });
-  render(<ExerciseAttempts exerciseId={7} label="#7" />);
+  render(<ExerciseAttempts exerciseId={7} label="#7" onDirty={() => {}} />);
   show();
   await screen.findByText('No attempts yet');
   fireEvent.click(screen.getByRole('button', { name: '#7 record correct' }));

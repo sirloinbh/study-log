@@ -52,6 +52,7 @@ const requests: {
         disabled={false}
         onSaved={nothing}
         onClose={nothing}
+        onDirty={nothing}
       />
     ),
     ask: () => {
@@ -73,7 +74,9 @@ const requests: {
   {
     name: 'attempt feedback',
     path: '/api/exercise-attempts/7/feedback',
-    screen: <ExerciseFeedback attemptId={7} label="1.1" items={[]} onSaved={nothing} />,
+    screen: (
+      <ExerciseFeedback attemptId={7} label="1.1" items={[]} onSaved={nothing} onDirty={nothing} />
+    ),
     ask: () => {
       press('1.1 ask Claude');
       type('Your solution', 'my steps');

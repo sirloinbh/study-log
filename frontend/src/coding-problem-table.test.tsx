@@ -639,6 +639,92 @@ describe('drafts in the drawer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  // #808: the attempt forms. An open edit form comes before the add form on the page.
+  const notes = () => screen.getAllByLabelText('Notes').find((el) => el.closest('[role=dialog]'))!;
+  const typeNotes = (value: string) => fireEvent.change(notes(), { target: { value } });
+  const editAttempt = async (date = '2026-11-20') =>
+    fireEvent.click(await screen.findByRole('button', { name: `${date} attempt edit` }));
+
+  test.each([
+    ['the add form', () => Promise.resolve()],
+    ['the edit form', () => editAttempt()],
+  ])('closing with unsaved attempt text in %s asks first', async (_, start) => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await screen.findByRole('button', { name: '2026-11-20 attempt edit' });
+    await start();
+    typeNotes('typed');
+    // From the drawer's own button, so focus is not in the form when the question opens.
+    const close = drawer().getByRole('button', { name: 'Close' });
+    close.focus();
+    fireEvent.click(close);
+    await answerWith('Keep editing');
+    await waitFor(() => expect(notes()).toHaveFocus());
+    expect(notes()).toHaveValue('typed');
+
+    escape();
+    await answerWith('Discard');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('Cancel and Edit on another attempt ask while an attempt has unsaved text', async () => {
+    const { state } = draftServer();
+    state.attempts = [attempt(22, '2026-11-25'), attempt(21, '2026-11-20')];
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    typeNotes('typed');
+    await editAttempt('2026-11-25');
+    await answerWith('Keep editing');
+    await waitFor(() => expect(notes()).toHaveFocus());
+    expect(notes()).toHaveValue('typed');
+    await editAttempt('2026-11-25');
+    await answerWith('Discard');
+    expect(
+      await screen.findByRole('button', { name: '2026-11-20 attempt edit' }),
+    ).toBeInTheDocument();
+    expect(notes()).toHaveValue('');
+    await waitFor(() => expect(notes()).toHaveFocus());
+
+    typeNotes('typed again');
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    await answerWith('Discard');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '2026-11-25 attempt edit' })).toHaveFocus(),
+    );
+  });
+
+  test('an unchanged or a saved attempt form closes at once', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    typeNotes('typed');
+    fireEvent.click(screen.getByRole('button', { name: 'Add attempt' }));
+    expect(await drawer().findByText('Attempt added')).toBeInTheDocument();
+    await waitFor(() => expect(notes()).toHaveValue(''));
+    escape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('a failed reload keeps the attempt being edited on the page', async () => {
+    const { state } = draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    typeNotes('typed');
+    state.failWrites = true;
+    state.failReads = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Save attempt' }));
+    expect(
+      await drawer().findByText('Could not load the attempts: The server is busy'),
+    ).toBeInTheDocument();
+    expect(notes()).toHaveValue('typed');
+  });
+
   test('closing without a change does not ask', async () => {
     draftServer();
     render(<CodingProblems today={today} />);

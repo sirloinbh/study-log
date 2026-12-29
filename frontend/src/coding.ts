@@ -105,6 +105,9 @@ export const draftOf = (attempt: Attempt): AttemptDraft => ({
   notes: attempt.notes,
 });
 
+export const sameAttempt = (a: AttemptDraft, b: AttemptDraft) =>
+  a.date === b.date && a.result === b.result && a.language === b.language && a.notes === b.notes;
+
 export function attemptBody(draft: AttemptDraft) {
   return { date: draft.date, result: draft.result, language: draft.language, notes: draft.notes };
 }
