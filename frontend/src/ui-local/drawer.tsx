@@ -37,7 +37,14 @@ export function DetailDrawer({
   }
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
-      <SheetContent side="right" className="overflow-y-auto sm:max-w-xl">
+      <SheetContent
+        side="right"
+        className="overflow-y-auto sm:max-w-xl"
+        // A question of the page (leave without saving?) takes the focus; that is not a tap outside (#810).
+        onFocusOutside={(event) => {
+          if ((event.target as Element | null)?.closest?.('[role=dialog]')) event.preventDefault();
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription className={description ? undefined : 'sr-only'}>

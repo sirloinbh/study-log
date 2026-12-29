@@ -4,8 +4,12 @@ import { type Attempt, codingLimits, resultLabels } from './coding';
 import type { Change } from './coding-problem-detail';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
+import { useDiscardQuestion } from './discard-question';
 import { apiKey, useApiQuery } from './lib/query';
 import { useReportDirty } from './use-report-dirty';
+
+const codeField = 'coding-code-text';
+const codeEdit = 'coding-code-edit';
 
 // The answer code of each attempt (#557). The latest attempt's code is edited from the problem's
 // row; the code of earlier attempts is listed under it, so each solve keeps its own code.
@@ -37,13 +41,19 @@ export function CodingProblemCode({
   const [draft, setDraft] = useState<{ attemptId: number; code: string }>();
   const latest = attempts?.[0];
   const edited = attempts?.find((attempt) => attempt.id === draft?.attemptId) ?? latest;
-  useReportDirty(draft !== undefined && draft.code !== (edited?.code ?? ''), onDirty);
+  const dirty = draft !== undefined && draft.code !== (edited?.code ?? '');
+  useReportDirty(dirty, onDirty);
+  const { ask, question } = useDiscardQuestion(
+    codeField,
+    `The code for ${problem.title} is not saved yet.`,
+  );
   if (!attempts) return null;
   const withCode = attempts
     .slice(1)
     .filter((attempt) => attempt.code !== '' && attempt.id !== edited?.id);
   return (
     <section className="coding-code-panel" aria-label={`Answer code for ${problem.title}`}>
+      {question}
       <h4>Answer code</h4>
       {edited === undefined ? (
         <p className="status">Set a status first: the code belongs to an attempt.</p>
@@ -55,6 +65,7 @@ export function CodingProblemCode({
           onDraft={(code) =>
             setDraft(code === undefined ? undefined : { attemptId: edited.id, code })
           }
+          onCancel={() => ask(dirty, () => setDraft(undefined), codeEdit)}
           title={problem.title}
           busy={busy}
           action={action}
@@ -87,6 +98,7 @@ function AttemptCode({
   latest,
   draft,
   onDraft,
+  onCancel,
   title,
   busy,
   action,
@@ -96,6 +108,7 @@ function AttemptCode({
   latest: boolean;
   draft: string | undefined;
   onDraft: (code: string | undefined) => void;
+  onCancel: () => void;
   title: string;
   busy: boolean;
   action: string | undefined;
@@ -145,6 +158,7 @@ function AttemptCode({
           type="button"
           variant="outline"
           disabled={busy}
+          id={codeEdit}
           aria-label={`${title} edit code`}
           onClick={() => onDraft(attempt.code)}
         >
@@ -158,6 +172,7 @@ function AttemptCode({
       <label>
         Code
         <textarea
+          id={codeField}
           rows={14}
           wrap="off"
           spellCheck={false}
@@ -178,7 +193,7 @@ function AttemptCode({
         <BusyButton busy={action === 'save-code'} type="submit" disabled={busy || tooLong}>
           Save code
         </BusyButton>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => onDraft(undefined)}>
+        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
       </div>

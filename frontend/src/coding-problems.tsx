@@ -13,6 +13,7 @@ import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiMutation } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
+import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
 
 // `drawer` is the problem whose drawer the change was made in; its message shows there while it is open (#766).
@@ -28,6 +29,9 @@ export function CodingProblems({ today }: { today: string }) {
   // The problem whose drawer is on the page.
   const [drawer, setDrawer] = useState<string>();
   const inDrawer = notice?.drawer !== undefined && notice.drawer === drawer;
+  // Unsaved text in the Add a problem form and in the drawer. One guard asks for both (#810).
+  const [formDirty, setFormDirty] = useState(false);
+  const [drawerDirty, setDrawerDirty] = useState(false);
   const { busy, action, run } = useActionBusy();
 
   const send = useApiMutation<
@@ -132,6 +136,7 @@ export function CodingProblems({ today }: { today: string }) {
           spinning={action === 'add-problem'}
           onSubmit={addProblem}
           onLookup={lookup}
+          onDirty={setFormDirty}
         />
       </section>
 
@@ -170,7 +175,9 @@ export function CodingProblems({ today }: { today: string }) {
         change={change}
         notice={inDrawer ? noticeOf(notice) : undefined}
         onDrawer={setDrawer}
+        onDirty={setDrawerDirty}
       />
+      <UnsavedChangesGuard dirty={formDirty || drawerDirty} />
     </div>
   );
 }
