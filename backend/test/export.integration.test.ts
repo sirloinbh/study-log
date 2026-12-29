@@ -61,17 +61,34 @@ test(
       [textbookId, contentId],
     );
 
-    // A log that finished two chapters (#480) shows both in finished_chapters.
+    // A log that finished several chapters (#480) shows them all in finished_chapters, in textbook order: these were added
+    // after chapter 1, the section last, and one of them stands before it (#784).
     const second = await pool.query<{ id: number }>(
       `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
-       VALUES ($1, NULL, 1, '2', 'Matrices') RETURNING id`,
+       VALUES ($1, NULL, 2, '2', 'Matrices') RETURNING id`,
       [textbookId],
+    );
+    await pool.query('UPDATE textbook_contents SET position = 1 WHERE id = $1', [contentId]);
+    const intro = await pool.query<{ id: number }>(
+      `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
+       VALUES ($1, NULL, 0, '0', 'Preface') RETURNING id`,
+      [textbookId],
+    );
+    const section = await pool.query<{ id: number }>(
+      `INSERT INTO textbook_contents (textbook_id, parent_id, position, number, title)
+       VALUES ($1, $2, 0, '1.1', 'Length') RETURNING id`,
+      [textbookId, contentId],
+    );
+    await pool.query(
+      `INSERT INTO exercises (textbook_id, content_id, number, body)
+       VALUES ($1, $2, '9', 'Preface problem')`,
+      [textbookId, intro.rows[0]!.id],
     );
     await pool.query(
       `INSERT INTO study_log_contents (study_log_id, textbook_id, content_id)
        SELECT l.id, $1, c FROM study_logs l, unnest($2::bigint[]) AS c
        WHERE l.study_date = '7002-03-01'`,
-      [textbookId, [contentId, second.rows[0]!.id]],
+      [textbookId, [contentId, second.rows[0]!.id, intro.rows[0]!.id, section.rows[0]!.id]],
     );
 
     await withApi(pool, async (call) => {
@@ -85,7 +102,7 @@ test(
       );
       assert.match(
         text,
-        /7002-03-01,09:00,10:30,90,done,new,export364-textbook,1,Vectors,1 Vectors; 2 Matrices,,,"first, ""quoted""\nsecond"\r\n/,
+        /7002-03-01,09:00,10:30,90,done,new,export364-textbook,1,Vectors,0 Preface; 1 Vectors; 1\.1 Length; 2 Matrices,,,"first, ""quoted""\nsecond"\r\n/,
       );
       assert.match(text, /7002-03-02,09:00,09:30,30,done,new,,,,,,,'=1\+1\r\n$/);
 
@@ -102,7 +119,7 @@ test(
       const markdown = exercises.bytes.toString();
       assert.match(
         markdown,
-        /## export364-textbook\n\n### 1 Vectors\n\n#### Problem 3 \(important\)\n\nFind u, v\.\n\n\*\*Answer\*\*\n\nu = 1\n/,
+        /## export364-textbook\n\n### 0 Preface\n\n#### Problem 9\n\nPreface problem\n\n### 1 Vectors\n\n#### Problem 3 \(important\)\n\nFind u, v\.\n\n\*\*Answer\*\*\n\nu = 1\n/,
       );
     });
   },

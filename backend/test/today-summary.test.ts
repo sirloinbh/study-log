@@ -16,7 +16,7 @@ test('today_summary: nothing recorded', () => {
 
 test('today_summary: two sessions', () => {
   const s = formatTodaySummary('2026-12-03', { sessions: 2, minutes: 135 });
-  assert.equal(s.headline, '2 study sessions done');
+  assert.equal(s.headline, '2 study sessions recorded');
   assert.deepEqual(s.items, [{ label: 'Studied', value: '2 h 15 min' }]);
   assert.equal(s.empty, false);
 });
