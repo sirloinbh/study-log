@@ -283,3 +283,68 @@ test('leaving the page asks only while the form has unsaved text', async () => {
   fireEvent.change(title(), { target: { value: '' } });
   expect(leave()).toBe(false);
 });
+
+// #775: 60 terms, 50 to a page; the last one is related to the first.
+function servePages(hold?: () => Promise<unknown> | undefined) {
+  const terms = Array.from({ length: 60 }, (_, i) =>
+    entry({
+      id: i + 1,
+      title: `Term ${i + 1}`,
+      related: i === 0 ? [{ id: 60, kind: 'term', title: 'Term 60' }] : [],
+    }),
+  );
+  return fakeApi(({ path }): Answer | undefined => {
+    const url = new URL(path, 'http://x');
+    if (url.pathname === '/api/textbooks') return { body: { textbooks: [] } };
+    if (url.pathname === '/api/glossary/options') return { body: { options: [] } };
+    if (url.pathname !== '/api/glossary') return undefined;
+    const q = url.searchParams.get('q') ?? '';
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const found = terms.filter((term) => term.title.includes(q));
+    const wait = q ? hold?.() : undefined;
+    return {
+      body: { entries: found.slice(offset, offset + 50), total: found.length },
+      ...(wait && { hold: wait }),
+    };
+  });
+}
+
+test('typing a word sends one search, and the list and its count stay until the answer', async () => {
+  let release: (value?: unknown) => void = () => undefined;
+  const held = new Promise((resolve) => (release = resolve));
+  const api = servePages(() => held);
+  render(<Glossary today="2026-12-17" />);
+  const count = await screen.findByText('Showing 50 of 60');
+  const list = document.querySelector('.glossary-entries');
+  for (const value of ['T', 'Te', 'Ter', 'Term', 'Term 6', 'Term 60'])
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value } });
+  await api.requested((r) => r.path.includes('q='));
+  expect(count).toBeInTheDocument();
+  expect(document.querySelector('.glossary-entries')).toBe(list);
+  expect(screen.getByRole('heading', { name: 'Term 1' })).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(count).toHaveTextContent('1 entry'));
+  expect(document.querySelector('.glossary-entries')).toBe(list);
+  expect(api.requests.filter((r) => r.path.includes('q=')).map((r) => r.path)).toEqual([
+    '/api/glossary?kind=term&sort=newest&q=Term+60',
+  ]);
+});
+
+test('Show more adds the next page and focuses its first entry', async () => {
+  const api = servePages();
+  render(<Glossary today="2026-12-17" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+  expect((await api.requested((r) => r.path.includes('offset='))).path).toContain('offset=50');
+  expect(await screen.findByText('60 entries')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  await waitFor(() => expect(document.activeElement?.id).toBe('glossary-51'));
+});
+
+test('a related entry past the first page is searched for and focused', async () => {
+  servePages();
+  render(<Glossary today="2026-12-17" />);
+  await screen.findByRole('heading', { name: 'Term 1' });
+  press(/^Term 60/);
+  await waitFor(() => expect(document.activeElement?.id).toBe('glossary-60'));
+  expect(screen.getByLabelText('Search')).toHaveValue('Term 60');
+});

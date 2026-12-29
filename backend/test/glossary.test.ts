@@ -89,5 +89,7 @@ test('valid input is trimmed and gets defaults', () => {
   });
   const query = glossaryListQuery.parse({});
   assert.equal(query.sort, 'newest');
-  assert.equal(query.limit, 200);
+  assert.equal(query.limit, 50);
+  assert.equal(query.offset, 0);
+  assert.equal(glossaryListQuery.safeParse({ offset: '-1' }).success, false);
 });

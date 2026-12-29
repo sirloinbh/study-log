@@ -1,6 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 
+import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { DateField } from './components/ui/date-field';
 import { EmptyState } from './components/ui/empty-state';
@@ -20,13 +21,14 @@ import {
   type GlossaryKind,
   glossaryLimits,
   type GlossaryOption,
+  type GlossaryPage,
   type GlossarySort,
   listPath,
   sortOptions,
 } from './glossary';
 import { GlossaryEntryCard } from './glossary-entry';
 import { GlossaryFormCard } from './glossary-form';
-import type { RequestError } from './lib/api';
+import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import type { Textbook } from './textbook';
@@ -34,6 +36,8 @@ import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
 
 const glossaryKey = apiKey('/api/glossary');
+// The search waits for this pause in the typing (#775), so a word is one request.
+const searchPauseMs = 300;
 type Notice = { kind: 'status' | 'alert'; text: string } | undefined;
 
 const kinds: { value: GlossaryKind; label: string }[] = [
@@ -46,6 +50,8 @@ const kinds: { value: GlossaryKind; label: string }[] = [
 export function Glossary({ today }: { today: string }) {
   const [kind, setKind] = useState<GlossaryKind>('term');
   const [q, setQ] = useState('');
+  // The search text the list is loaded with. It follows `q` after a pause.
+  const [search, setSearch] = useState('');
   const [textbookId, setTextbookId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -60,6 +66,10 @@ export function Glossary({ today }: { today: string }) {
   const [deleting, setDeleting] = useState<GlossaryEntry>();
   const [notice, setNotice] = useState<Notice>();
   const [wantFocus, setWantFocus] = useState<string>();
+  // A related entry to focus once the list has loaded. `searched`: its title was searched for already.
+  const [wantEntry, setWantEntry] = useState<{ id: number; title: string; searched?: boolean }>();
+  // Show more was pressed for this list with this many entries: the first new one gets the focus.
+  const [grown, setGrown] = useState<{ path: string; count: number }>();
   const { busy, action, run } = useActionBusy();
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
   const { ask, question } = useDiscardQuestion(
@@ -68,12 +78,26 @@ export function Glossary({ today }: { today: string }) {
   );
   const client = useQueryClient();
 
-  const filters: GlossaryFilters = { kind, q, textbookId, from, to, sort };
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(q.trim()), searchPauseMs);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const filters: GlossaryFilters = { kind, q: search, textbookId, from, to, sort };
   const path = listPath(filters);
-  const list = useApiQuery<{ entries: GlossaryEntry[]; total: number }>(
-    apiKey('/api/glossary', path),
-    path,
-  );
+  const list = useInfiniteQuery<GlossaryPage, RequestError, InfiniteData<GlossaryPage, number>>({
+    queryKey: apiKey('/api/glossary', 'list', kind, path),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson<GlossaryPage>(listPath(filters, pageParam as number), { signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.entries.length, 0);
+      return last.entries.length > 0 && loaded < last.total ? loaded : undefined;
+    },
+    // The entries of the last search stay until the next answer, but not those of the other tab.
+    placeholderData: (previous, query) => (query?.queryKey[2] === kind ? previous : undefined),
+  });
+  const { isPlaceholderData, hasNextPage } = list;
   const optionsQuery = useApiQuery<{ options: GlossaryOption[] }>(
     apiKey('/api/glossary', 'options'),
     '/api/glossary/options',
@@ -83,18 +107,26 @@ export function Glossary({ today }: { today: string }) {
     '/api/textbooks',
   );
   const write = useApiMutation<unknown, ApiRequest>((request) => request);
-  const entries = list.data?.entries;
+  // An entry added since the first page loaded moves the others down, so one can come twice.
+  const entries = useMemo(
+    () =>
+      list.data && [
+        ...new Map(
+          list.data.pages.flatMap((page) => page.entries).map((entry) => [entry.id, entry]),
+        ).values(),
+      ],
+    [list.data],
+  );
+  const total = list.data?.pages.at(-1)?.total ?? 0;
   const books = booksQuery.data?.textbooks ?? [];
   // An entry cannot relate to itself.
   const options = (optionsQuery.data?.options ?? []).filter((option) => option.id !== editingId);
 
-  // An entry to focus can still be loading (`openRelated`); the effect below waits for it.
-  const wantsEntry = wantFocus?.startsWith('glossary-') && wantFocus !== 'glossary-list';
   useEffect(() => {
-    if (!wantFocus || wantsEntry || busy) return;
+    if (!wantFocus || busy) return;
     setWantFocus(undefined);
     document.getElementById(wantFocus)?.focus?.();
-  }, [wantFocus, wantsEntry, busy]);
+  }, [wantFocus, busy]);
 
   const reload = () => {
     void client.invalidateQueries({ queryKey: glossaryKey });
@@ -164,22 +196,41 @@ export function Glossary({ today }: { today: string }) {
   const openRelated = (option: GlossaryOption) => {
     if (option.kind !== kind) changeKind(option.kind);
     setQ('');
+    setSearch('');
     setTextbookId('');
     setFrom('');
     setTo('');
-    setWantFocus(`glossary-${option.id}`);
+    setWantEntry({ id: option.id, title: option.title });
   };
   useEffect(() => {
-    if (!wantFocus || !wantsEntry || !entries) return;
+    if (!wantEntry || !entries || isPlaceholderData) return;
+    const element = document.getElementById(`glossary-${wantEntry.id}`);
+    if (!element && hasNextPage && !wantEntry.searched) {
+      // It is on a later page: search for its title instead of loading every page before it.
+      const title = wantEntry.title.slice(0, glossaryLimits.query).trim();
+      setQ(title);
+      setSearch(title);
+      setWantEntry({ ...wantEntry, searched: true });
+      return;
+    }
     // Tried once: an entry the loaded list leaves out must not take focus at some later time.
-    setWantFocus(undefined);
-    const element = document.getElementById(wantFocus);
+    setWantEntry(undefined);
     if (!element) return;
     element.scrollIntoView?.({ block: 'center' });
     element.focus();
-  }, [wantFocus, wantsEntry, entries]);
+  }, [wantEntry, entries, isPlaceholderData, hasNextPage]);
 
-  const filtered = q.trim() !== '' || textbookId !== '' || from !== '' || to !== '';
+  // Show more can go away with the last page, so the focus moves on to the first new entry.
+  useEffect(() => {
+    if (!grown) return;
+    if (grown.path !== path) return setGrown(undefined);
+    const first = entries?.[grown.count];
+    if (!first) return;
+    setGrown(undefined);
+    document.getElementById(`glossary-${first.id}`)?.focus();
+  }, [grown, path, entries]);
+
+  const filtered = search !== '' || textbookId !== '' || from !== '' || to !== '';
   const loadError = list.error?.message;
 
   return (
@@ -283,6 +334,13 @@ export function Glossary({ today }: { today: string }) {
             Could not load the glossary: {loadError}
           </p>
         )}
+        {/* Always on the page, so a screen reader hears each new count. */}
+        <p className="status" aria-live="polite">
+          {entries &&
+            (total > entries.length
+              ? `Showing ${entries.length} of ${total}`
+              : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`)}
+        </p>
         {entries === undefined ? (
           !loadError && <LoadingRegion label="Loading the glossary" />
         ) : entries.length === 0 ? (
@@ -298,12 +356,7 @@ export function Glossary({ today }: { today: string }) {
           />
         ) : (
           <>
-            <p className="status" aria-live="polite">
-              {list.data!.total > entries.length
-                ? `Showing ${entries.length} of ${list.data!.total}`
-                : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
-            </p>
-            <div className="glossary-entries">
+            <div className="glossary-entries" aria-busy={isPlaceholderData}>
               {entries.map((entry) => (
                 <GlossaryEntryCard
                   key={entry.id}
@@ -323,6 +376,19 @@ export function Glossary({ today }: { today: string }) {
                 />
               ))}
             </div>
+            {hasNextPage && !isPlaceholderData && (
+              <BusyButton
+                type="button"
+                variant="outline"
+                busy={list.isFetchingNextPage}
+                onClick={() => {
+                  setGrown({ path, count: entries.length });
+                  void list.fetchNextPage();
+                }}
+              >
+                Show more
+              </BusyButton>
+            )}
           </>
         )}
         <DeleteConfirm
