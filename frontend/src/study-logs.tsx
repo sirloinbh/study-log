@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -11,7 +12,7 @@ import { apiKey, useApiMutation, useApiQuery } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
 import { StudyStreak } from './study-goal';
 import { StudyLogFormView } from './study-log-form';
-import { useRefreshStudyLogs } from './study-log-keys';
+import { studyLogKey, useRefreshStudyLogs } from './study-log-keys';
 import { emptyForm, type StudyLog, type StudyLogForm } from './study-logs-data';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
@@ -98,6 +99,7 @@ export function StudyLogs({
 
   // The History page reads its list again the next time it opens.
   const reloadAll = useRefreshStudyLogs();
+  const queryClient = useQueryClient();
 
   const createKey = useCreateKey();
   const saveLog = useApiMutation<unknown, { id?: number | undefined; body: StudyLogForm }>(
@@ -136,7 +138,9 @@ export function StudyLogs({
     event.preventDefault();
     await run('save', async () => {
       try {
-        await saveLog.mutateAsync({ id: editingId, body: form });
+        const answer = await saveLog.mutateAsync({ id: editingId, body: form });
+        // The cached copy of an edited log is the saved one from here on, not the one before the edit (#764).
+        if (editingId !== undefined) queryClient.setQueryData(studyLogKey(editingId), answer);
         createKey.settle();
         setNotice({
           kind: 'status',
@@ -178,14 +182,17 @@ export function StudyLogs({
   };
 
   // The log to edit comes from the address of the Study log page (`?edit=<id>`), so it is read from
-  // the server instead of a list on this page. It fills the form once per id.
+  // the server instead of a list on this page. It fills the form once per id, and only from a read
+  // that succeeded since this page opened: a cached copy may be older than the last save, and saving
+  // it would write the old values back (#764).
   const target = useApiQuery<{ studyLog: StudyLog }>(
-    apiKey('/api/study-logs', 'one', editId),
+    studyLogKey(editId),
     `/api/study-logs/${editId}`,
     { enabled: editId !== undefined, staleTime: 0 },
   );
   const loaded = useRef<number | undefined>(undefined);
-  const loadedLog = target.data?.studyLog;
+  const loadedLog =
+    target.isSuccess && target.isFetchedAfterMount ? target.data.studyLog : undefined;
   useEffect(() => {
     if (editId === undefined) {
       loaded.current = undefined;
@@ -197,7 +204,8 @@ export function StudyLogs({
     // `edit` only reads state that is current when a log arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, loadedLog]);
-  const loadFailure = editId !== undefined && !loadedLog ? target.error : null;
+  // A later refresh that fails does not take away a form that is already being edited.
+  const loadFailure = editId !== undefined && editingId !== editId ? target.error : null;
 
   // A new entry is unsaved once anything but its date differs from an empty form; an edit, once it differs from the log.
   const dirty =
