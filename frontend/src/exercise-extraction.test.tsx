@@ -211,3 +211,31 @@ test('a save over 2 MB is stopped before it is sent', async () => {
   expect(sent).toHaveLength(1);
   expect(onSaved).not.toHaveBeenCalled();
 });
+
+test('saving the problems again after a lost answer sends the same key (#770)', async () => {
+  let lost = true;
+  fakeApi((request) =>
+    request.form
+      ? { body: { items: [{ number: '1', body: 'Add.', answer: null }], model: 'm' } }
+      : lost
+        ? { fail: 'network' }
+        : { status: 201, body: {} },
+  );
+  const onSaved = open();
+  pick();
+  fireEvent.click(screen.getByRole('button', { name: 'Read file' }));
+  const save = await screen.findByRole('button', { name: 'Save 1 problem' });
+  fireEvent.click(save);
+  expect(await screen.findByText(/Could not save/)).toBeInTheDocument();
+  lost = false;
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Saved 1 problem'));
+  const keys = vi
+    .mocked(fetch)
+    .mock.calls.filter(([path]) => String(path).endsWith('/bulk'))
+    .map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+});

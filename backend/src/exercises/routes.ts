@@ -154,14 +154,28 @@ export function contentExerciseRoutes(pool: Pool, extractor: Extractor) {
   router.post('/bulk', async (req, res) => {
     const { textbookId, contentId } = target(req.params);
     const { exercises } = exerciseBulkInput.parse(req.body);
-    const reply = await saveAll(
-      (client) => saveBulk(client, textbookId, contentId, exercises),
+    const key = requestKeyOf(req);
+    // A retry with the same Idempotency-Key gets the first answer and adds nothing (#770). A refusal rolls back, so it
+    // is not kept as the answer.
+    const reply = await inTransaction<Reply>(
+      pool,
       (client) =>
-        auditChange(req, res, client, 'create', 'exercise', null, {
-          textbookId,
-          contentId,
-          saved: exercises.length,
-        }),
+        oncePerKey(
+          client,
+          key,
+          fingerprintOf(req, { textbookId, contentId, exercises }),
+          async () => {
+            const saved = await saveBulk(client, textbookId, contentId, exercises);
+            if (saved.status < 400)
+              await auditChange(req, res, client, 'create', 'exercise', null, {
+                textbookId,
+                contentId,
+                saved: exercises.length,
+              });
+            return saved;
+          },
+        ),
+      (saved) => saved.status < 400,
     );
     res.status(reply.status).json(reply.body);
   });
