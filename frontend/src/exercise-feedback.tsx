@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
@@ -53,6 +54,7 @@ export function ExerciseFeedback({
         if (file) form.append('file', file);
         await requestForm(`/api/exercise-attempts/${attemptId}/feedback`, form, {
           headers: { 'x-requested-with': 'study-log' },
+          timeoutMs: claudeTimeoutMs,
         });
         setNotice({ kind: 'status', text: `${modeName[mode]} saved with this attempt` });
         setSolution('');

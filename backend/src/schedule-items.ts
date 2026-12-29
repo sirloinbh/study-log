@@ -88,16 +88,29 @@ export function toScheduleItems(rows: ScheduleRows): ScheduleItem[] {
     .slice(0, maxItems);
 }
 
-export async function scheduleItems(db: Db, range: { from: string; to: string }) {
+/**
+ * The planned study of the range as of `today`. A schedule that fell behind is read as if its delay were already
+ * applied (rule section 4 of schedule-rules.md, as `moveOverdueOfSchedules` does): a read never writes (#270, #754).
+ */
+export async function scheduleItems(db: Db, range: { from: string; to: string }, today: string) {
   const args = [range.from, range.to];
   // One after another: a transaction client must not run two queries at once.
   const items = await db.query<ScheduleRows['items'][number]>(
-    `SELECT i.id::int AS id, i.item_date::text AS date, i.target_minutes AS minutes, s.title,
-         i.completed_on IS NOT NULL AS done
-       FROM schedule_items i JOIN schedules s ON s.id = i.schedule_id
-       WHERE i.item_date BETWEEN $1::date AND $2::date
-       ORDER BY i.item_date, i.id LIMIT ${maxItems}`,
-    args,
+    `WITH behind AS (
+         SELECT schedule_id, $3::date - min(item_date) AS days FROM schedule_items
+         WHERE completed_on IS NULL AND item_date < $3::date
+         GROUP BY schedule_id
+       ), placed AS (
+         SELECT i.id, i.schedule_id, i.target_minutes, i.completed_on,
+           CASE WHEN i.completed_on IS NULL THEN i.item_date + COALESCE(b.days, 0) ELSE i.item_date END AS day
+         FROM schedule_items i LEFT JOIN behind b ON b.schedule_id = i.schedule_id
+       )
+       SELECT p.id::int AS id, p.day::text AS date, p.target_minutes AS minutes, s.title,
+         p.completed_on IS NOT NULL AS done
+       FROM placed p JOIN schedules s ON s.id = p.schedule_id
+       WHERE p.day BETWEEN $1::date AND $2::date
+       ORDER BY p.day, p.id LIMIT ${maxItems}`,
+    [...args, today],
   );
   const reviews = await db.query<ScheduleRows['reviews'][number]>(
     `SELECT r.id::int AS id, r.due_date::text AS date, r.round,

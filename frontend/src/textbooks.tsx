@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 
+import { claudeTimeoutMs } from './claude-timeout';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
@@ -13,7 +14,7 @@ import { DeleteConfirm } from './delete-confirm';
 import { useDiscardQuestion } from './discard-question';
 import { Exercises } from './exercises';
 import { ImportantExercises } from './important-exercises';
-import type { RequestError } from './lib/api';
+import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import {
@@ -149,11 +150,11 @@ export function Textbooks() {
     await run('link', async () => {
       setNotice(undefined);
       try {
-        const data = (await write.mutateAsync({
-          path: '/api/textbooks/from-link',
+        const data = await requestJson<{ textbook: TextbookForm }>('/api/textbooks/from-link', {
           method: 'POST',
           body: { url: link.trim() },
-        })) as { textbook: TextbookForm };
+          timeoutMs: claudeTimeoutMs,
+        });
         setForm({
           title: data.textbook.title,
           author: data.textbook.author,
