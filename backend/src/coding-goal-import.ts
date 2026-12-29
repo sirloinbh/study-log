@@ -201,6 +201,19 @@ export function mapRows(
   let blank = 0;
   const cell = (row: readonly string[], field: GoalField) =>
     mapping[field] === undefined ? '' : (row[mapping[field]] ?? '').toString();
+  // The number in the order column. Number('') is 0, so an empty cell is told apart first (#771).
+  const orderOf = (row: readonly string[]) => {
+    const text = cell(row, 'order').trim();
+    const order = Number(text);
+    return text !== '' && Number.isInteger(order) && order >= 0 && order < 1_000_000
+      ? order
+      : undefined;
+  };
+  // A row without an order keeps its place in the file: it shares the position of the item before it, and equal
+  // positions stay in the order they were added. When no row has one, the items are numbered.
+  const ordered = grid.slice(1).some((row) => orderOf(row) !== undefined);
+  const placeOf = (row: readonly string[]) =>
+    ordered ? (orderOf(row) ?? items.at(-1)?.position ?? 0) : items.length + 1;
   grid.slice(1).forEach((row, index) => {
     const number = index + 2;
     if (row.every((value) => !value.toString().trim())) {
@@ -234,7 +247,6 @@ export function mapRows(
     const result = parseStatus(cell(row, 'status'));
     const solved = parseDay(cell(row, 'solvedDate'));
     const note = cell(row, 'note').trim().slice(0, 5000);
-    const order = Number(cell(row, 'order').trim());
     items.push({
       site,
       problemKey: key,
@@ -246,8 +258,7 @@ export function mapRows(
       whenToSolve: cleaned(cell(row, 'whenToSolve')).slice(0, 200),
       note,
       attempt: result && solved ? { result, date: solved, notes: note } : null,
-      position:
-        Number.isInteger(order) && order >= 0 && order < 1_000_000 ? order : items.length + 1,
+      position: placeOf(row),
     });
   });
   return { items, skipped, blank };

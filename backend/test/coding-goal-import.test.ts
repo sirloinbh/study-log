@@ -345,3 +345,35 @@ test('the stage summary sheet gives one "learn first" note per stage and topic',
   ]);
   assert.equal(readSummary([header, ['1']]), undefined);
 });
+
+test('rows without an order keep their place in the file (#771)', () => {
+  const read = (orders: string[], columns = { order: 0, key: 1 }) =>
+    mapRows(
+      [['순서', '문제 번호'], ...orders.map((o, i) => [o, String(1000 + i)])],
+      columns,
+      'baekjoon',
+    );
+  const inOrder = ({ items }: ReturnType<typeof read>) =>
+    // The list is read by position, then in the order the items were added.
+    [...items].sort((a, b) => a.position - b.position).map((item) => item.problemKey);
+  const file = ['1000', '1001', '1002', '1003'];
+  for (const orders of [
+    ['10', '20', '', '30'],
+    ['', '1', '2', '3'],
+    ['1', '2', ' ', 'later'],
+    ['0', '', '1', '2'],
+  ])
+    assert.deepEqual(inOrder(read(orders)), file, orders.join('|'));
+  // A written order still decides, zero included.
+  assert.deepEqual(inOrder(read(['3', '0', '1', '2'])), ['1001', '1002', '1003', '1000']);
+  // No order at all: an empty column, or a sheet without the column.
+  assert.deepEqual(
+    read(['', '', '']).items.map((item) => item.position),
+    [1, 2, 3],
+  );
+  const { items } = mapRows([['문제 번호'], ['1000'], ['1001']], { key: 0 }, 'baekjoon');
+  assert.deepEqual(
+    items.map((item) => item.position),
+    [1, 2],
+  );
+});
