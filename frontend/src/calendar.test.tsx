@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 
 import { Calendar } from './calendar';
 import { calendarCells, monthTitle, shiftMonth, shortMinutes } from './month-calendar';
+import { StudyHistory } from './study-history';
 import { type Api, fakeApi } from './test/fake-api';
 import { render } from './test/render';
 import { StudyLogScreen } from './test/study-log-screen';
@@ -210,4 +211,20 @@ test('a failed day and a failed month are reported apart and never hide each oth
   // Back to a month that loads: the month error is not shown there.
   click(within(card()).getByRole('button', { name: 'Next month' }));
   await waitFor(() => expect(card()).not.toHaveTextContent(/Could not load the calendar/));
+});
+
+test('a log of the picked day can be edited and deleted (#774)', async () => {
+  const api = server(logs);
+  const edited: number[] = [];
+  render(<StudyHistory today={today} onEdit={(id) => edited.push(id)} />);
+  click(await within(card()).findByRole('button', { name: /^2026-10-01,/ }));
+  await within(card()).findByText('Memo 1');
+  click(within(card()).getByRole('button', { name: /Edit log: 2026-10-01/ }));
+  expect(edited).toEqual([1]);
+  click(within(card()).getByRole('button', { name: /Delete log: 2026-10-01/ }));
+  click(await screen.findByRole('button', { name: 'Delete' }));
+  // The page is hidden from the queries while the question is open.
+  await waitFor(() => expect(within(card()).getByText('No logs on this date')).toBeInTheDocument());
+  expect(api.sent.map((r) => `${r.method} ${r.path}`)).toEqual(['DELETE /api/study-logs/1']);
+  await waitFor(() => expect(document.activeElement).toHaveTextContent('Logs for 2026-10-01'));
 });

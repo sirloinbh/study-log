@@ -848,7 +848,7 @@ test('focus follows the delete flow: confirm, back on cancel, the list after', a
   fireEvent.click(list(/Delete log/));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(focusedId()).toBe('study-log-delete-1'));
+  await waitFor(() => expect(focusedId()).toBe('study-log-delete-recent-1'));
   fireEvent.click(list(/Delete log/));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(focusedId()).toBe('study-log-list'));
@@ -857,7 +857,7 @@ test('focus follows the delete flow: confirm, back on cancel, the list after', a
 
 test('a failed delete puts focus back on the delete button, a 404 on the list', async () => {
   for (const [reject, target] of [
-    [{ status: 500, error: 'Server error' }, 'study-log-delete-1'],
+    [{ status: 500, error: 'Server error' }, 'study-log-delete-recent-1'],
     [{ status: 404, error: 'Study log not found' }, 'study-log-list'],
   ] as const) {
     const api = serve([morning], { reject });

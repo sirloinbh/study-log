@@ -58,10 +58,10 @@ test('a new log is new unless review is picked', async () => {
 test('a review log is marked in the list and keeps its type when edited', async () => {
   const api = server([log]);
   render(<StudyLogScreen today={today} />);
-  const editButton = await screen.findByRole('button', { name: /Edit log/ });
-  const item = editButton.closest('li')!;
+  const [editButton] = await screen.findAllByRole('button', { name: /Edit log/ });
+  const item = editButton!.closest('li')!;
   expect(within(item).getByText('Review')).toBeTruthy();
-  fireEvent.click(editButton);
+  fireEvent.click(editButton!);
   await waitFor(() =>
     expect(screen.getByLabelText<HTMLSelectElement>('Type').value).toBe('review'),
   );
@@ -90,6 +90,6 @@ test('search results and the calendar mark a review log too', async () => {
 test('a new log has no mark', async () => {
   server([{ ...log, studyType: 'new' }]);
   render(<StudyLogScreen today={today} />);
-  const editButton = await screen.findByRole('button', { name: /Edit log/ });
-  expect(within(editButton.closest('li')!).queryByText('Review')).toBeNull();
+  const [editButton] = await screen.findAllByRole('button', { name: /Edit log/ });
+  expect(within(editButton!.closest('li')!).queryByText('Review')).toBeNull();
 });

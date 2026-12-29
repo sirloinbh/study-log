@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { BusyButton } from './components/busy-button/busy-button';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
+import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
+import type { NoticeValue } from './lib/use-notice';
 import { DateInput } from './picker-fields';
 import {
   emptySearch,
@@ -24,7 +26,7 @@ import { useActionBusy } from './use-action-busy';
 
 // Searching past study logs (#18) by words in the memo, a date range and a
 // textbook. The conditions are kept in the address (#593), so a reload or a shared link searches again,
-// and the last five terms are offered while the box is empty. Matches are marked. Results are read-only; the shown results are searched again when study log queries are
+// and the last five terms are offered while the box is empty. Matches are marked. The shown results are searched again when study log queries are
 // invalidated (a save or a delete).
 const recentKey = 'study-log:recent-searches';
 
@@ -42,7 +44,20 @@ function searchFromAddress(): Search {
 const isEmpty = (search: Search) =>
   !search.q.trim() && !search.from && !search.to && !search.textbookId;
 
-export function StudyLogSearch({ textbooks }: { textbooks: Textbook[] }) {
+export function StudyLogSearch({
+  textbooks,
+  headingId,
+  notice,
+  actions,
+}: {
+  textbooks: Textbook[];
+  /** The id of the heading over the logs, which gets the focus after a delete. */
+  headingId?: string | undefined;
+  /** What a delete made from this list did. */
+  notice?: NoticeValue | undefined;
+  /** The edit and delete buttons of a log. */
+  actions?: ((log: StudyLog) => ReactNode) | undefined;
+}) {
   const [search, setSearch] = useState<Search>(() => {
     const fromAddress = searchFromAddress();
     return isEmpty(fromAddress) ? emptySearch() : fromAddress;
@@ -128,7 +143,10 @@ export function StudyLogSearch({ textbooks }: { textbooks: Textbook[] }) {
 
   return (
     <section className="card" aria-label="Study log search">
-      <h2>Study log search</h2>
+      <h2 id={headingId} tabIndex={-1}>
+        Study log search
+      </h2>
+
       <form className="log-form" onSubmit={find}>
         <label className="wide">
           Search term
@@ -183,6 +201,7 @@ export function StudyLogSearch({ textbooks }: { textbooks: Textbook[] }) {
           onClear={recent.clear}
         />
       )}
+      <Notice notice={notice} />
       {logs &&
         (logs.length === 0 ? (
           <>
@@ -218,6 +237,7 @@ export function StudyLogSearch({ textbooks }: { textbooks: Textbook[] }) {
                     <p className="log-studied">{highlightTerms(studiedLabel(log), found)}</p>
                   )}
                   {log.memo && <p className="log-memo">{highlightTerms(log.memo, found)}</p>}
+                  {actions?.(log)}
                 </li>
               ))}
             </ul>

@@ -76,7 +76,7 @@ describe('study logs', () => {
   test('the list shows each log with its time, length and status', async () => {
     server([log]);
     render(<StudyLogScreen today={today} />);
-    await screen.findByRole('button', { name: /Delete log/ });
+    await recent().findByRole('button', { name: /Delete log/ });
     expect(recent().getByText('09:00–10:30')).toBeInTheDocument();
     expect(recent().getByText('1 h 30 min')).toBeInTheDocument();
     expect(recent().getByText('Done')).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('study logs', () => {
   test('deleting asks first, then the log leaves the list', async () => {
     const { sent } = server([log]);
     render(<StudyLogScreen today={today} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Delete log/ }));
+    fireEvent.click(await recent().findByRole('button', { name: /Delete log/ }));
     expect(sent).toEqual([]);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('No study logs yet')).toBeInTheDocument();
