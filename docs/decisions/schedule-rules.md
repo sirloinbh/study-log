@@ -92,9 +92,9 @@ Detailed rules (#34):
 
 ## 7. Textbook and schedule statistics
 
-Detailed rules (#51). On 2026-11-03 the user decided to keep these criteria as they are.
+Detailed rules (#51). On 2026-11-03 the user decided to keep these criteria as they are. The chapter rule changed with #769.
 
-- A chapter is complete if there is at least one completed study record in that chapter or in a section under it. As with the other statistics, only records dated before today are counted.
+- A chapter is complete if at least one completed study record ticked it in the finished checklist (#480). A finished section does not complete its chapter, and the chapter or section a record is linked to does not count by itself. This is how the dashboard counts too, so both show the same number (#769). As with the other statistics, records dated after today are not counted.
 - An item's original date is its date when the schedule was created and does not change. Automatic pushing and manual moves change only the current date.
 - The items counted are those whose original date has passed, or whose original date is today and that are already completed. An item for today that is not finished yet is not late.
 - The achievement rate is the share of the counted items' target time that was finished.

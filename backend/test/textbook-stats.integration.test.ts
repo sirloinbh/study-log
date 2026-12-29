@@ -65,9 +65,10 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
       };
       const log = async (
         textbookId: number,
-        contentId: number,
+        // What the log ticked as finished; `contentId` is the entry it is linked to.
+        finished: number[],
         status: string,
-        studyDate = '8050-03-01',
+        { studyDate = '8050-03-01', contentId }: { studyDate?: string; contentId?: number } = {},
       ) => {
         const made = await call('/api/study-logs', {
           method: 'POST',
@@ -77,7 +78,8 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
             endTime: '10:00',
             status,
             textbookId,
-            contentId,
+            finishedContentIds: finished,
+            ...(contentId === undefined ? {} : { contentId }),
           },
         });
         assert.equal(made.status, 201, JSON.stringify(made.data));
@@ -91,47 +93,57 @@ test('textbooks and schedules are counted as the rules say', { skip: !url }, asy
         return answer.data as unknown as Stats;
       };
       const row = (all: Stats, id: number) => all.textbooks.find((item) => item.id === id);
+      // What the dashboard's finished cards show for the book.
+      const dashboard = async (textbookId: number) =>
+        (await call(`/api/stats/finished-contents?period=all&textbookId=${textbookId}`)).data[
+          'cumulativeChapters'
+        ];
 
       const math = await book('통계 수학', 3);
       const physics = await book('통계 물리', 2);
       const empty = await book('통계 빈 책', 0);
       const empty2 = await book('통계 다시 여는 책', 1);
 
-      await t.test('a chapter is done by a done log on it or on a section under it', async () => {
+      await t.test('a chapter is done when a done log ticked it as finished', async () => {
         assert.equal(row(await stats(), math.id)?.completedChapters, 0);
         assert.equal(row(await stats(), math.id)?.totalChapters, 3);
-        await log(math.id, math.chapters[0]!, 'done');
+        await log(math.id, [math.chapters[0]!], 'done');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // Two done logs on one chapter count once.
-        await log(math.id, math.chapters[0]!, 'done');
+        await log(math.id, [math.chapters[0]!], 'done');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // A log not done does not count.
-        await log(math.id, math.chapters[1]!, 'planned');
-        await log(math.id, math.chapters[1]!, 'in_progress');
-        await log(math.id, math.chapters[1]!, 'stopped');
+        await log(math.id, [math.chapters[1]!], 'planned');
+        await log(math.id, [math.chapters[1]!], 'in_progress');
+        await log(math.id, [math.chapters[1]!], 'stopped');
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         // Done on a date still to come does not count yet, as in the other statistics.
-        await log(math.id, math.chapters[2]!, 'done', '8050-03-02');
+        await log(math.id, [math.chapters[2]!], 'done', { studyDate: '8050-03-02' });
         assert.equal(row(await stats(), math.id)?.completedChapters, 1);
         today = '8050-03-02';
         assert.equal(row(await stats(), math.id)?.completedChapters, 2);
         today = '8050-03-01';
-        // A section two levels down counts for its chapter, and sections are not chapters.
+        // A finished section does not finish its chapter (#769), and sections are not chapters.
         const section = await call(`/api/textbooks/${math.id}/contents`, {
           method: 'POST',
           body: { parentId: math.chapters[1], title: '2.1' },
         });
         const sectionId = (section.data['content'] as { id: number }).id;
-        const deep = await call(`/api/textbooks/${math.id}/contents`, {
-          method: 'POST',
-          body: { parentId: sectionId, title: '2.1.1' },
-        });
-        await log(math.id, (deep.data['content'] as { id: number }).id, 'done');
+        await log(math.id, [sectionId], 'done');
         const after = row(await stats(), math.id);
-        assert.equal(after?.completedChapters, 2);
+        assert.equal(after?.completedChapters, 1);
         assert.equal(after?.totalChapters, 3);
+        // The entry a log is linked to does not count unless it is ticked too.
+        await log(math.id, [], 'done', { contentId: math.chapters[1]! });
+        assert.equal(row(await stats(), math.id)?.completedChapters, 1);
+        assert.equal(await dashboard(math.id), 1);
+        // Several chapters ticked in one log, with no linked entry, all count, as on the dashboard.
+        await log(math.id, [math.chapters[0]!, math.chapters[1]!], 'done');
+        assert.equal(row(await stats(), math.id)?.completedChapters, 2);
+        assert.equal(await dashboard(math.id), 2);
         today = '8050-03-02';
         assert.equal(row(await stats(), math.id)?.completedChapters, 3);
+        assert.equal(await dashboard(math.id), 3);
         today = '8050-03-01';
         // Other books are not touched, and a book with no contents has nothing to count.
         assert.equal(row(await stats(), physics.id)?.completedChapters, 0);
