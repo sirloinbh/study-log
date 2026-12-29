@@ -27,7 +27,8 @@ const google: GoogleCalendarClient = {
   accessToken: async () => 'access',
   revoke: async () => undefined,
   createCalendar: async () => 'calendar',
-  insertEvent: async () => 'event',
+  insertEvent: async () => true,
+  eventExists: async () => true,
   updateEvent: async () => true,
   deleteEvent: async () => undefined,
 };
