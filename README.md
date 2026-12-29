@@ -18,7 +18,7 @@ There is one user, the owner. The screenshots use sample data only.
 
 ## Demo
 
-The app is private and has no public demo. It is signed in through the shared sign-in service when it runs on the server; local runs have no login.
+The app is private and has no public demo. It is signed in through the shared sign-in service when it runs in Docker; the development run has no login.
 
 ## Key features
 
@@ -58,21 +58,37 @@ Express + Zod  --  pg  -->  PostgreSQL 17
 
 ## Run
 
-```sh
-cp .env.example .env
-docker compose up --build -d
-```
+### Development run
 
-Open http://localhost:8102. Set the database password in `.env` before you run it. Data lives in the `study-log-data` volume; `docker compose down -v` deletes it.
-
-Development run:
+This is the way to try the app from this repository alone. It has no sign-in and listens only on this computer.
 
 ```sh
-docker compose up -d db
+cp .env.example .env            # set the database password, in both places
+export NODE_AUTH_TOKEN=...      # a GitHub token that can read packages, for the @sirloinbh packages
+npm ci
+docker compose up -d --wait db
+npm run db:migrate              # creates the tables; run it again after pulling new migrations
 npm run dev
 ```
 
-Vite http://localhost:5202, API http://localhost:3102/api/health, host DB port 15402. Without `AUTH_INTERNAL_URL` the API runs without sign-in, for local use only.
+Vite http://localhost:5202, API http://localhost:3102/api/health, host DB port 15402. `AUTH_DISABLED=1` in `.env` lets the API start without the sign-in. Data lives in the `study-log-data` volume; `docker compose down -v` deletes it.
+
+### Docker run
+
+The containers run as on the server, with the sign-in on, so they also need:
+
+- the shared sign-in service ([shared-auth](https://github.com/sirloinbh/shared-auth)) running on the `shared-auth` network,
+- `OWNER_USER_ID` in `.env`: your user id in shared-auth. The API refuses to start without it.
+
+```sh
+docker network create shared-auth    # only if shared-auth has not made it
+docker network create shared-ai
+docker compose build                 # needs NODE_AUTH_TOKEN, as above
+docker compose run --rm -v "$PWD/database/migrations:/app/database/migrations:ro" api node dist/migrate.js
+docker compose up -d --wait
+```
+
+Open http://localhost:8102.
 
 ## More
 
