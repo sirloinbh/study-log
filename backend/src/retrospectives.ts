@@ -10,6 +10,7 @@ import { type Drafter, DraftError } from './retrospective-draft.js';
 import { inTransaction } from './sql.js';
 import { requestIdOf } from './standard/http.js';
 import { weekStart } from './stats.js';
+import { currentUserId } from './user-scope.js';
 import { missingOrInvalid } from './validation.js';
 
 export const retrospectiveKinds = ['weekly', 'monthly'] as const;
@@ -95,7 +96,7 @@ const notFound = { error: 'Retrospective not found' };
 // Retrospectives (#19): /api/retrospectives
 export function retrospectiveRoutes(pool: Pool, today: () => string, drafter: Drafter) {
   const router = Router();
-  // The periods being drafted now: a repeated request for the same one is refused, not paid twice.
+  // The periods being drafted now, by user (#756): a repeated request for the same one is refused, not paid twice.
   const drafting = new Set<string>();
 
   // The period holding ?date (today by default), its retrospective if written, and a summary of
@@ -146,7 +147,7 @@ export function retrospectiveRoutes(pool: Pool, today: () => string, drafter: Dr
     if (!req.is('application/json'))
       return void res.status(415).json({ error: 'Send the draft request as JSON' });
     const period = periodPath(req.params);
-    const key = `${period.kind}:${period.from}`;
+    const key = `${currentUserId() ?? ''}:${period.kind}:${period.from}`;
     const logs = await pool.query(
       `SELECT to_char(l.study_date, 'YYYY-MM-DD') AS date, l.duration_minutes AS minutes,
          l.study_type AS "studyType", t.title AS textbook, l.memo, l.understanding,
