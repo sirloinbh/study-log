@@ -6,6 +6,7 @@ import { types } from 'pg';
 import { tools } from './ai-tools.js';
 import { calendarRoutes } from './calendar.js';
 import {
+  calendarName,
   type CalendarSettings,
   calendarSyncHook,
   calendarSyncRoutes,
@@ -32,7 +33,6 @@ import { exportRoutes } from './export.js';
 import { claudeExtractor, type Extractor } from './extraction.js';
 import { type FileStorage, s3Storage } from './file-storage.js';
 import { glossaryRoutes } from './glossary.js';
-import { type GoogleCalendarClient, googleCalendarClient } from './google-calendar.js';
 import { dataPortalHolidays, type HolidayFetcher } from './holidays.js';
 import {
   claudeKeySentenceFinder,
@@ -46,6 +46,7 @@ import { reviewRoutes } from './reviews.js';
 import { dailyCatchUp, scheduleRoutes } from './schedules/index.js';
 import { type SolvedAcClient, solvedAcClient } from './solvedac.js';
 import { setInt8Parser } from './standard/db.js';
+import { type GoogleCalendarClient, googleCalendarClient } from './standard/google-calendar.js';
 import { appCommit } from './standard/health.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { registerLevelRoutes } from './standard/level.js';
@@ -145,7 +146,7 @@ export function createApp(
   }
   app.get('/api/me', meHandler);
   // #366: a change to schedules, reviews or study logs (which create reviews) syncs the Google calendar.
-  const calendarClient = options.googleCalendarClient ?? googleCalendarClient();
+  const calendarClient = options.googleCalendarClient ?? googleCalendarClient({ calendarName });
   const calendarSettings = options.calendarSettings ?? (() => settingsFromEnv());
   const calendarRunner = syncRunner(
     pool,

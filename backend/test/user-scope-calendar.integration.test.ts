@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import type express from 'express';
 import { Client, Pool } from 'pg';
 
-import type { GoogleCalendarClient } from '../src/google-calendar.js';
 import { runReminder } from '../src/reminders.js';
+import type { GoogleCalendarClient } from '../src/standard/google-calendar.js';
 import { userPool } from '../src/user-scope.js';
 import { isolatedSchema, withApi } from './helpers.js';
 
