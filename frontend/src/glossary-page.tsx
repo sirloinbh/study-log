@@ -32,7 +32,7 @@ import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import type { Textbook } from './textbook';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 import { useActionBusy } from './use-action-busy';
 
 const glossaryKey = apiKey('/api/glossary');

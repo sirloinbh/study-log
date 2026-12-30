@@ -24,8 +24,8 @@ import type { Textbook } from './textbook';
 import { AutosaveIndicator } from './ui-local/autosave-indicator';
 import { DatePickerWithChips } from './ui-local/date-picker';
 import { StickyActionBar } from './ui-local/sticky-action-bar';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { UnderstandingPicker } from './understanding-picker';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 
 // The most the memo column takes (backend study-logs.ts).
 const memoLimit = 50000;

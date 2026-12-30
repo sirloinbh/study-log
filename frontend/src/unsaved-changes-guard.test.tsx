@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 
-import { UnsavedChangesGuard } from './unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 
 const app = (dirty: boolean) => (
   <MemoryRouter>

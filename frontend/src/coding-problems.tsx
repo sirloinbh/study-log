@@ -14,7 +14,7 @@ import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiMutation } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
 import { useSearchTarget } from './search-target';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 import { useActionBusy } from './use-action-busy';
 
 // `drawer` is the problem whose drawer the change was made in; its message shows there while it is open (#766).

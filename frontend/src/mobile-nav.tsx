@@ -2,11 +2,11 @@ import { CalendarCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { BottomTabBar, type BottomTabItem } from './components/layout/bottom-tab-bar';
 import { MoreIcon } from './lib/icons';
 import { CalendarIcon, DashboardIcon, DayLogIcon } from './lib/icons';
 import { pages, routes } from './routes';
 import { BottomSheet } from './ui-local/bottom-sheet';
-import { BottomTabBar, type TabItem } from './ui-local/bottom-tab-bar';
 import { useDueReviewCount } from './use-due-review-count';
 
 // The pages with a tab; every other page in the route table opens from the More sheet.
@@ -25,28 +25,31 @@ export function MobileNav({ day }: { day?: string }) {
   const moreActive = morePages.some(
     ({ path }) => pathname === path || pathname.startsWith(`${path}/`),
   );
-  const tabs: TabItem[] = [
-    { key: 'logs', label: 'Study log', icon: DayLogIcon, to: pages.logs },
+  const tabs: BottomTabItem[] = [
+    { label: 'Study log', icon: DayLogIcon, to: pages.logs },
     {
-      key: 'reviews',
       label: 'Reviews',
       icon: CalendarCheck,
       to: pages.reviews,
-      badge: dueReviews,
+      count: dueReviews,
+      countLabel: 'due',
     },
-    { key: 'schedules', label: 'Schedules', icon: CalendarIcon, to: pages.schedules },
-    { key: 'dashboard', label: 'Dashboard', icon: DashboardIcon, to: pages.dashboard },
-    {
-      key: 'more',
-      label: 'More',
-      icon: MoreIcon,
-      onClick: () => setMoreOpen(true),
-      active: moreActive || moreOpen,
-    },
+    { label: 'Schedules', icon: CalendarIcon, to: pages.schedules },
+    { label: 'Dashboard', icon: DashboardIcon, to: pages.dashboard },
   ];
   return (
     <div className="md:hidden">
-      <BottomTabBar items={tabs} />
+      <BottomTabBar
+        label="Main tabs"
+        items={tabs}
+        more={{
+          icon: MoreIcon,
+          always: true,
+          active: moreActive || moreOpen,
+          onClick: () => setMoreOpen(true),
+        }}
+        className="fixed inset-x-0 bottom-0 z-[var(--z-sticky)] md:hidden"
+      />
       <BottomSheet
         open={moreOpen}
         onOpenChange={setMoreOpen}

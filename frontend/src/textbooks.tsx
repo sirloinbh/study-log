@@ -27,7 +27,7 @@ import {
   textbookMeta,
 } from './textbook';
 import { TextbookContents } from './textbook-contents';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 import { useActionBusy } from './use-action-busy';
 import type { UnsavedField } from './use-report-dirty';
 
