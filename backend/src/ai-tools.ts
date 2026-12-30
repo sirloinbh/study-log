@@ -2,6 +2,7 @@
 // standard/tools.ts checks the signed call, the scope, and writes the audit row.
 import { z } from 'zod/v4';
 
+import { problemOfTheDay } from './coding-daily-problem.js';
 import { calendarDate } from './dates.js';
 import { scheduleItems, scheduleRange } from './schedule-items.js';
 import { HttpError, serviceDate } from './standard/http.js';
@@ -151,6 +152,18 @@ export const tools = [
         result: rows.map((row) => ({ ...row, id: Number(row.id) })),
       };
     },
+  }),
+  defineTool({
+    name: 'problem_of_the_day',
+    description:
+      'The algorithm problem to solve on a day (YYYY-MM-DD, default today) by a fixed rule: a problem whose target date has come first, else the next unsolved one of the goal lists. Returns the problem (site, number, title, link, level, stage, topic, number of attempts), or null when nothing is left, and the newest recorded attempt of any problem with its notes and code.',
+    input: z.object({ date: day.optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'coding_problem',
+    run: async ({ date }, { db }: { db: Db }) => ({
+      result: await problemOfTheDay(db, date ?? serviceDate()),
+    }),
   }),
   defineTool({
     name: 'find_exercise_attempts',
