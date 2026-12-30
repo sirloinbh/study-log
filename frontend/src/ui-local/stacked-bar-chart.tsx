@@ -1,7 +1,8 @@
-// Local fallback for the stacked bar-chart pattern. Replace with the design-system version when sirloinbh/design-system#122 ships.
+// Local version of the stacked bar-chart pattern. It stays because the shared StackedBarChart pads every bar by 8px, so 30 days on a phone are drawn about 1px wide (sirloinbh/design-system#460).
 import { useId } from 'react';
 
 import { formatValue, niceMax, share } from '../components/chart/chart-data';
+import { cn } from '../lib/utils';
 
 export type StackedPoint = { label: string; first: number; second: number };
 
@@ -19,12 +20,14 @@ export function StackedBarChart({
   data: StackedPoint[];
 }) {
   const captionId = useId();
+  // With many bars only every few get a label, which may then run over its neighbours' empty places.
+  const step = Math.ceil(data.length / 8);
   const top = niceMax(data.map((p) => p.first + p.second));
   return (
     <figure
       data-slot="stacked-bar-chart"
       aria-labelledby={captionId}
-      className="m-0 flex flex-col gap-2"
+      className="m-0 flex min-w-0 flex-col gap-2"
     >
       <figcaption id={captionId} className="text-body-sm font-medium">
         {title}
@@ -57,9 +60,12 @@ export function StackedBarChart({
           {data.map((point, i) => (
             <span
               key={`${point.label}-${i}`}
-              className="min-w-0 flex-1 truncate text-center text-meta text-muted-foreground"
+              className={cn(
+                'min-w-0 flex-1 text-center text-meta text-muted-foreground',
+                step === 1 ? 'truncate' : 'flex justify-center whitespace-nowrap',
+              )}
             >
-              {point.label}
+              {i % step === 0 ? point.label : ''}
             </span>
           ))}
         </div>

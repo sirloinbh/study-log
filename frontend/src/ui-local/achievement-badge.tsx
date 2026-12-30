@@ -1,4 +1,4 @@
-// Local fallback for the achievement-badge pattern. Replace with the design-system version when sirloinbh/design-system#123 ships.
+// Local version of the achievement-badge pattern. It stays because the shared AchievementBadge is a card with an Earned or Locked state, not a small pill for one line.
 
 // A small named badge for a reached goal. It is text, so it needs no extra alternative.
 export function AchievementBadge({ label }: { label: string }) {

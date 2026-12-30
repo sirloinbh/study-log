@@ -1,4 +1,4 @@
-// Local fallback for the undo pattern. Replace with the design-system version when sirloinbh/design-system#119 ships.
+// Local version of the undo pattern. It stays because the shared toastWithUndo closes on its own timer and has no place for the shortcut hint.
 import { Button } from '../components/ui/button';
 
 // A message with an Undo button. It stays until the caller removes it, and is announced politely.

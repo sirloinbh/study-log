@@ -1,4 +1,4 @@
-// Local fallback for the no-results pattern. Replace with the design-system version when sirloinbh/design-system#119 ships.
+// Local version of the no-results pattern. It stays because the shared NoResults offers one action; this one also offers to widen the date range.
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 

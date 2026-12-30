@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { CompletedText } from './components/achievement/completed-text';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
+import { SuccessCheckmark } from './components/success/success-checkmark';
 import { Button } from './components/ui/button';
 import { EmptyState } from './components/ui/empty-state';
 import { Notice } from './components/ui/notice';
@@ -22,9 +24,7 @@ import {
   reviewTitle,
 } from './review';
 import { useRefreshDueReviews } from './review-keys';
-import { CompletedStrikethrough } from './ui-local/completed-strikethrough';
 import { GroupedList } from './ui-local/grouped-list';
-import { SuccessCheckmark } from './ui-local/success-checkmark';
 import { SwipeAction } from './ui-local/swipe-action';
 import { UndoToast } from './ui-local/undo-toast';
 import { useActionBusy } from './use-action-busy';
@@ -399,7 +399,7 @@ export function Reviews({ undoMs = defaultUndoMs }: { undoMs?: number } = {}) {
                 >
                   <div className="log-head">
                     <span className="log-date">
-                      <CompletedStrikethrough done={finished}>{title}</CompletedStrikethrough>
+                      <CompletedText done={finished}>{title}</CompletedText>
                     </span>
                     <span className="badge">Round {review.round}</span>
                     {late > 0 && <span className="badge stopped">{plural(late, 'day')} late</span>}
@@ -447,7 +447,7 @@ export function Reviews({ undoMs = defaultUndoMs }: { undoMs?: number } = {}) {
                     </form>
                   ) : finished ? (
                     <p className="review-done">
-                      <SuccessCheckmark /> Completed
+                      <SuccessCheckmark decorative size={20} /> Completed
                     </p>
                   ) : (
                     <div className="log-actions">

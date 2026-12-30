@@ -1,11 +1,11 @@
 import React from 'react';
 
 import { BarChart, ChartBoundary } from './components/chart/chart';
+import { BulletChart } from './components/chart/goal-chart';
 import { LoadingRegion } from './components/load-state/load-state';
 import { apiKey, useApiQuery } from './lib/query';
 import { cn } from './lib/utils';
 import { periodLabels, reviewBars, type ReviewStats, type StatPeriod } from './study-stats';
-import { BulletChart } from './ui-local/bullet-chart';
 
 // The share of scheduled reviews that should be done; the bullet chart marks it as the target.
 export const reviewTarget = 80;
@@ -49,6 +49,8 @@ export function ReviewRateChart({ period }: { period: StatPeriod }) {
             label="Completion against target"
             value={stats.completionRate}
             target={reviewTarget}
+            max={100}
+            valueText={`${stats.completionRate}%, target ${reviewTarget}%`}
           />
           <ChartBoundary title="Reviews by state" data={bars} valueLabel="Reviews">
             <BarChart title="Reviews by state" valueLabel="Reviews" data={bars} />

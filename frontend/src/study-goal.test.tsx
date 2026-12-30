@@ -45,7 +45,7 @@ test('beyond the goal the bar stops at 100 and the rate keeps counting', async (
 test('the streak shows the days and no encouragement while today has no study yet', async () => {
   server({ streakDays: 4, studiedToday: false });
   render(<StudyGoal />);
-  expect(await screen.findByText('4 days')).toBeInTheDocument();
+  expect(await screen.findByText('4 days streak')).toBeInTheDocument();
   expect(screen.queryByText(/study today to keep it/)).toBeNull();
 });
 
@@ -66,7 +66,7 @@ test('a reached goal shows the stamp and the badge; an open one does not', async
   expect(document.querySelector('[data-slot="achievement-badge"]')).toHaveTextContent(
     'Daily goal reached',
   );
-  expect(screen.getByText(/Best: 8 days/)).toBeInTheDocument();
+  expect(screen.getByText('Best 8')).toBeInTheDocument();
   cleanup();
   server({ achievementRate: 99 });
   render(<StudyGoal />);
@@ -77,8 +77,8 @@ test('a reached goal shows the stamp and the badge; an open one does not', async
 test('the Study log page streak shows the current and best streak, and nothing while it loads or fails', async () => {
   server({ streakDays: 5, bestStreakDays: 9 });
   render(<StudyStreak />);
-  expect(await screen.findByText('5 days')).toBeInTheDocument();
-  expect(screen.getByText(/Best: 9 days/)).toBeInTheDocument();
+  expect(await screen.findByText('5 days streak')).toBeInTheDocument();
+  expect(screen.getByText('Best 9')).toBeInTheDocument();
   cleanup();
   fakeApi(({ path }) =>
     path === '/api/stats/goal' ? { status: 500, body: { error: 'Server error' } } : undefined,

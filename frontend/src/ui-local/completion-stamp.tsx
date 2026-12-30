@@ -1,13 +1,13 @@
-// Local fallback for the completion-stamp pattern. Replace with the design-system version when sirloinbh/design-system#123 ships.
+// Local version of the completion-stamp pattern. It stays because the shared CompletionStamp is a still text stamp; this is a decorative mark that scales in beside the badge.
 import { useEffect, useState } from 'react';
 
+import { useReducedMotion } from '../lib/use-reduced-motion';
 import { cn } from '../lib/utils';
-import { usePrefersReducedMotion } from './reduced-motion';
 
 // A check mark that stamps in with a short scale-up. With reduced motion it appears at once, with no animation.
 // Give it a `label` when it stands alone; without one it is decorative and hidden from assistive technology.
 export function CompletionStamp({ label }: { label?: string }) {
-  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotion = useReducedMotion();
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setShown(true));

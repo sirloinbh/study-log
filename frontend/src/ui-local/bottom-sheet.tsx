@@ -1,4 +1,4 @@
-// Local fallback for the bottom-sheet pattern. Replace with the design-system version when sirloinbh/design-system#118 ships.
+// Local version of the bottom-sheet pattern. It stays because a shared Drawer dragged down stays where it was dropped when the page asks about unsaved changes and the person keeps editing.
 import type { ReactNode } from 'react';
 
 import {

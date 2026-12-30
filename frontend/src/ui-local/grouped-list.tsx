@@ -1,4 +1,4 @@
-// Local fallback for the grouped-list pattern. Replace with the design-system version when sirloinbh/design-system#121 ships.
+// Local version of the grouped-list pattern. It stays because the shared GroupedList sticks its headings at the top edge, under the app header.
 import type { ReactNode } from 'react';
 
 export type ListGroup<T> = { key: string; label: string; items: T[] };

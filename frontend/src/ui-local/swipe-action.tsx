@@ -1,4 +1,4 @@
-// Local fallback for the swipe-to-delete pattern. Replace with the design-system version when sirloinbh/design-system#121 ships.
+// Local version of the swipe-to-delete pattern. It stays because the shared SwipeToDelete reveals a Delete button; this swipe completes a review.
 import { type ReactNode, useRef } from 'react';
 
 const threshold = 80;

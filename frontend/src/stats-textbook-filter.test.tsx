@@ -61,7 +61,7 @@ function server(
 
 const metrics = () => within(screen.getByRole('region', { name: 'Finished metrics' }));
 const totalCard = () =>
-  within(metrics().getByRole('heading', { name: 'Finished so far' }).closest('article')!);
+  within(metrics().getByText('Finished so far').closest<HTMLElement>('[data-slot="kpi-card"]')!);
 // The metric cards are taken away while the next answer loads.
 const seeTotal = (text: string) =>
   waitFor(() => expect(totalCard().getByText(text)).toBeInTheDocument());
@@ -81,7 +81,7 @@ test('picking a textbook narrows the finished counts to it, and All brings all b
 
   fireEvent.change(picker(), { target: { value: '7' } });
   await seeTotal('2 chapters');
-  expect(totalCard().getByText('Of 10 chapters and 6 sections · 선형대수')).toBeInTheDocument();
+  expect(totalCard().getByText(/Of 10 chapters and 6 sections · 선형대수/)).toBeInTheDocument();
   expect(api.requests.map((r) => r.path)).toContain(
     '/api/stats/finished-contents?period=week&textbookId=7',
   );
@@ -106,7 +106,7 @@ test('a textbook without logs shows zeros, not the last one picked', async () =>
   await waitFor(() => expect(within(picker()).getAllByRole('option')).toHaveLength(3));
   fireEvent.change(picker(), { target: { value: '8' } });
   await seeTotal('0 chapters');
-  expect(totalCard().getByText('Of 10 chapters and 6 sections · 미적분')).toBeInTheDocument();
+  expect(totalCard().getByText(/Of 10 chapters and 6 sections · 미적분/)).toBeInTheDocument();
 });
 
 test('the filter is named apart from the one of "Textbooks and schedules"', async () => {

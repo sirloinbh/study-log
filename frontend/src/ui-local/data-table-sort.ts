@@ -1,4 +1,4 @@
-// Local fallback for the data-table pattern (sort helpers). Replace with the design-system version when sirloinbh/design-system#121 ships.
+// Local version of the data-table pattern (sort helpers). It stays because the shared table model has no text form of a sort for the address.
 
 // The sort of a table. It lives in one string so it can sit in the URL: `title` is ascending, `-title` descending, '' is the source order.
 export type Sort = { field: string; dir: 'asc' | 'desc' } | undefined;

@@ -1,4 +1,4 @@
-// Local fallback for the quick-date-chips pattern. Replace with the design-system version when sirloinbh/design-system#120 ships.
+// Local version of the quick-date-chips pattern. It stays because the shared QuickDateChips has no Pick date chip and cannot be disabled.
 import { Button } from '../components/ui/button';
 
 // One-tap choices for the most common dates. "Pick date" hands control to the date field next to it.

@@ -1,4 +1,4 @@
-// Local fallback for the drawer pattern. Replace with the design-system version when sirloinbh/design-system#118 ships.
+// Local version of the drawer pattern. It stays because the shared AdaptivePanel is modal on desktop; here the list stays usable behind the panel.
 import type { ReactNode } from 'react';
 
 import {

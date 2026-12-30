@@ -48,14 +48,14 @@ test.describe('on a phone', () => {
       await expect(page.getByLabel('Sort by')).toHaveValue('-title');
       expect(await titles(page)).toEqual([bravo.title, alpha.title]);
 
-      const solved = page.getByRole('group', { name: 'Status' }).getByRole('button', {
+      const solved = page.getByRole('radiogroup', { name: 'Status' }).getByRole('radio', {
         name: /^O Solved alone/,
       });
       await solved.click();
       await expect(page).toHaveURL(/status=solved/);
-      await expect(solved).toHaveAttribute('aria-pressed', 'true');
+      await expect(solved).toHaveAttribute('aria-checked', 'true');
       await page.reload();
-      await expect(solved).toHaveAttribute('aria-pressed', 'true');
+      await expect(solved).toHaveAttribute('aria-checked', 'true');
       expect(await titles(page)).toEqual([alpha.title]);
 
       // The detail opens from the bottom edge of the screen and Escape closes it.
@@ -92,7 +92,7 @@ test.describe('on a desktop', () => {
 
       // A search with no match offers one tap back to the full list.
       await page.getByPlaceholder('Number or title').fill('no such problem zz');
-      await expect(page.getByText('No problem matches')).toBeVisible();
+      await expect(page.getByText('No problems match these filters')).toBeVisible();
       await page.getByRole('button', { name: 'Clear filters' }).click();
       await expect(page.getByPlaceholder('Number or title')).toHaveValue('');
       expect(await titles(page)).toEqual([bravo.title, alpha.title]);

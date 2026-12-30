@@ -847,7 +847,7 @@ test('completing shows the row as finished with an Undo, and Undo sends nothing 
   const toast = await findToast();
   const [first] = screen.getAllByRole('listitem');
   expect(within(first!).getByText('Completed')).toBeInTheDocument();
-  expect(first!.querySelector('.completed-strikethrough')).not.toBeNull();
+  expect(within(first!).getByText('Done:')).toBeInTheDocument();
   // Focus moved to the next row's button, and nothing has been sent.
   await waitFor(() =>
     expect(document.activeElement).toBe(
