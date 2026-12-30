@@ -45,7 +45,7 @@ test('beyond the goal the bar stops at 100 and the rate keeps counting', async (
 test('the streak shows the days and no encouragement while today has no study yet', async () => {
   server({ streakDays: 4, studiedToday: false });
   render(<StudyGoal />);
-  expect(await screen.findByText('4 days')).toBeInTheDocument();
+  expect(await screen.findByText('4 days streak')).toBeInTheDocument();
   expect(screen.queryByText(/study today to keep it/)).toBeNull();
 });
 

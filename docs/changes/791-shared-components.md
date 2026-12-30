@@ -2,7 +2,7 @@
 
 ## What changed
 
-Eleven local fallbacks in `frontend/src/ui-local/` are deleted, and the screens use the shared component:
+Twelve local fallbacks in `frontend/src/ui-local/` are deleted, and the screens use the shared component:
 
 | Deleted                                  | Shared version                        | What people notice                                                                                           |
 | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -25,13 +25,10 @@ The first line of each file that stays says why. Three wait for sirloinbh/design
 
 - `bottom-tab-bar`: the shared one has no count on a tab and no "More" button with fewer than 6 items.
 - `unsaved-changes`: the shared one does not ask on in-app links or the Back button.
-- `stacked-bar-chart`: it was swapped first, but in the browser at 390px the 30 bars of a month were about 1px wide.
+- `stacked-bar-chart`: it was swapped first, but in the browser at 390px the 30 bars of a month were about 1px wide. The local one had its own fault there: 30 days made the Dashboard scroll 597px sideways, and every date was cut off. It now shrinks with the page and labels every fourth day.
 
 ## Verification
 
-Work in progress, paused on 2026-12-30. Open before this can merge:
-
-- Two tests fail: `stats.test.tsx` (the metric card text) and `study-goal.test.tsx` ("4 days" is now "4 days streak").
-- With 30 days of data at 390px the Dashboard scrolls 597px sideways with the local stacked chart back in place. It did not with the shared one. Find out whether `main` does the same.
-
-Done so far: `coding-problem-table` (45), `study-log-search` (11), `reviews` (56) and `study-logs` (45) tests pass; type check, lint and build pass. Chrome with made-up API answers at 390x844 and 1440x900: no sideways scroll on Algorithms, Study log and History.
+- Tests of the changed screens and of `ui-local`, type check, lint and build pass. CI runs the full `npm run check`.
+- Chrome with made-up API answers at 390x844 and 1440x900: no sideways scroll on Algorithms, Dashboard (30 days of data), Study log and History. A chip turns on, goes into the address and clears again.
+- Not checked: a screen reader, and dark mode.

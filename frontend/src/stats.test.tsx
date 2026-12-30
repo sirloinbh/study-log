@@ -165,7 +165,7 @@ test('the dashboard opens on this week with the four metric cards', async () => 
   expect(page).toHaveTextContent(/11 sections/);
   expect(page).toHaveTextContent(/Of 9 chapters and 20 sections/);
   expect(page).toHaveTextContent(/6 sections/);
-  expect(page).toHaveTextContent(/2026-10-19 ~ 2026-10-23/);
+  expect(page).toHaveTextContent(/2026‑10‑19 ~ 2026‑10‑23/);
   // The cards hold more than the period (the all-time total), so their group is named neutrally.
   expect(screen.getByRole('region', { name: 'Finished metrics' })).toHaveAccessibleName(
     'Finished metrics',
