@@ -3,7 +3,7 @@ import { Button } from './components/ui/button';
 import { FileField } from './file-field';
 import { contentLabel } from './textbook';
 import { type TocEntry, tocLimits, type TocTree, tocTree } from './toc';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 
 const renderPreview = (nodes: TocTree[]) => (
   <ul className="content-tree">

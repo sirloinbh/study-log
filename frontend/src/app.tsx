@@ -10,6 +10,7 @@ import { Toaster } from './components/ui/sonner';
 import { useServiceDate } from './date';
 import { FirstRunGuide } from './first-run-guide';
 import { type Health, healthText, useHealth } from './health';
+import { askToLeave } from './leave-guards';
 import { createQueryClient } from './lib/query';
 import { MobileNav } from './mobile-nav';
 import { preloadPages } from './pages';
@@ -17,7 +18,6 @@ import { ReviewBadge } from './review-badge';
 import { pages, routes } from './routes';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
-import { askToLeave } from './ui-local/unsaved-sentinel';
 
 // Main menu (LNB) items come from the route table.
 const nav: NavItem[] = routes.map(({ path, title, icon }) => ({ to: path, label: title, icon }));

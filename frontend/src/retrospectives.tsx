@@ -27,7 +27,7 @@ import { formatMinutes } from './study-logs-data';
 import { StudyPattern } from './study-pattern';
 import { AutosaveIndicator } from './ui-local/autosave-indicator';
 import { StickyActionBar } from './ui-local/sticky-action-bar';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { UnsavedChangesGuard } from './unsaved-changes-guard';
 import { useActionBusy } from './use-action-busy';
 
 const periodPath = '/api/retrospectives/period';

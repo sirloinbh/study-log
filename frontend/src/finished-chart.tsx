@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { ChartBoundary } from './components/chart/chart';
+import { ChartBoundary, StackedBarChart } from './components/chart/chart';
 import { Button } from './components/ui/button';
 import { busiestFinished, finishedBars, finishedLabel, type FinishedStats } from './finished-stats';
 import {
@@ -10,7 +10,6 @@ import {
   defaultChartUnit,
   type StatPeriod,
 } from './study-stats';
-import { StackedBarChart } from './ui-local/stacked-bar-chart';
 
 // Chapters and sections finished over the picked period as stacked bars by day, week or month
 // (#481). The unit starts at what suits the period; the units picked per period are kept by the
@@ -66,13 +65,17 @@ export function FinishedChart({
           <ChartBoundary title="Finished per bar" data={points} valueLabel="Chapters and sections">
             <StackedBarChart
               title="Finished per bar"
-              firstLabel="Chapters"
-              secondLabel="Sections"
-              data={bars.map((bar) => ({
-                label: bar.label,
-                first: bar.chapters,
-                second: bar.sections,
-              }))}
+              className="min-w-0"
+              series={[
+                {
+                  name: 'Chapters',
+                  data: bars.map((b) => ({ label: b.label, value: b.chapters })),
+                },
+                {
+                  name: 'Sections',
+                  data: bars.map((b) => ({ label: b.label, value: b.sections })),
+                },
+              ]}
             />
           </ChartBoundary>
         </>
