@@ -61,6 +61,7 @@ test(
           ['schedule_items', true],
           ['list_study_logs', true],
           ['find_coding_problems', true],
+          ['problem_of_the_day', true],
           ['find_exercise_attempts', true],
           ['append_study_log_memo', false],
           ['append_exercise_attempt_note', false],
