@@ -1,5 +1,5 @@
 {
-  "centralSha": "087d84cadd40ba0d374b31425c114ca376afb014",
+  "centralSha": "bdb4990e7711f800e47331e9b01e3fa37d0e9ade",
   "profile": "app",
   "project": "study-log",
   "files": {
@@ -324,6 +324,16 @@
       "sha256": "2422ffed0acb1ecff8e6e5ad5728ba805da8da4d851b02fcd0231a45bb18c247",
       "source": "templates/app/backend/src/standard/auth.ts.tmpl"
     },
+    "backend/src/standard/calendar-crypto.ts": {
+      "mode": "full",
+      "sha256": "cdd521f995e946dce31d0ac4e234e263cbd92b890d560e51922ccc41f9be89c6",
+      "source": "templates/google-calendar/backend/src/standard/calendar-crypto.ts"
+    },
+    "backend/src/standard/calendar-sync-plan.ts": {
+      "mode": "full",
+      "sha256": "e132832b3695b34ef09c4fad6609f00df40053bc5466bbd9bc7bab0e6beccb0e",
+      "source": "templates/google-calendar/backend/src/standard/calendar-sync-plan.ts"
+    },
     "backend/src/standard/db.ts": {
       "mode": "full",
       "sha256": "14c9830c0d4fa071016c5e2ac134f331bad410f31e109e607a57ad8814e55a51",
@@ -333,6 +343,11 @@
       "mode": "full",
       "sha256": "7727056683afef78e6491460d5a147f00701dacf5c96123e0d4977482f442b11",
       "source": "templates/app/backend/src/standard/files.ts"
+    },
+    "backend/src/standard/google-calendar.ts": {
+      "mode": "full",
+      "sha256": "9133852d876d7fbd8c2c459925310047c019af2c39c99beed7c69610b9619262",
+      "source": "templates/google-calendar/backend/src/standard/google-calendar.ts"
     },
     "backend/src/standard/health.ts": {
       "mode": "full",
