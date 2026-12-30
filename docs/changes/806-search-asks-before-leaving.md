@@ -19,3 +19,4 @@ This covers every page that uses the guard: Study log, Algorithms, Glossary, Ret
 - `app.test.tsx`: staying keeps the text, the page and the guard; leaving opens the result and it stays open; the next result then opens without a question.
 - Entry chunk: 178.5 KiB before (CI of #847), 178.6 after, limit 180.
 - Headless Chrome with a faked API, at 1440×900 and 390×844: the question opens, Stay keeps the text and puts focus back in it, Back still asks, Leave opens the result.
+- `search.test.tsx`: waits for the page change, because the result now opens once the search dialog has closed.
