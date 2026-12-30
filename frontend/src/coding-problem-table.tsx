@@ -27,6 +27,7 @@ import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
 import type { NoticeValue } from './lib/use-notice';
 import { cn } from './lib/utils';
+import { useReveal } from './search-target';
 import { SortableHead } from './ui-local/data-table';
 import { formatSort, parseSort, sortRows } from './ui-local/data-table-sort';
 import { DetailDrawer } from './ui-local/drawer';
@@ -129,8 +130,11 @@ export function CodingProblemTable({
   notice,
   onDrawer,
   onDirty,
+  searchKey,
 }: {
   today: string;
+  /** The navigation that brought the search in the address, when it was a search result (#786). */
+  searchKey?: string | undefined;
   busy: boolean;
   action: string | undefined;
   /** `from` is the problem whose drawer the change is made in. */
@@ -158,6 +162,7 @@ export function CodingProblemTable({
   const sort = parseSort(sortValue, sortFields);
 
   const all = table.data?.problems;
+  useReveal(all && searchKey ? 'coding-results' : undefined, searchKey);
   const stages = useMemo(() => unique((all ?? []).map((row) => row.stage)), [all]);
   const topics = useMemo(() => unique((all ?? []).map((row) => row.topic)), [all]);
   const filters: Filters = { stage, topic, status, tier, query: search.trim().toLowerCase() };
@@ -348,8 +353,13 @@ export function CodingProblemTable({
           onReset={clearFilters}
         />
       ) : (
-        groups.map(({ group, rows }) => (
-          <div key={group} className="coding-tier">
+        groups.map(({ group, rows }, index) => (
+          <div
+            key={group}
+            id={index === 0 ? 'coding-results' : undefined}
+            tabIndex={-1}
+            className="coding-tier"
+          >
             <h3>
               {group} <span className="status">({rows.length})</span>
             </h3>

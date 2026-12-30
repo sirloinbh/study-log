@@ -17,6 +17,7 @@ import { ImportantExercises } from './important-exercises';
 import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { idParam, useArrival, useReveal, useSearchTarget } from './search-target';
 import {
   type ContentNode,
   emptyTextbookForm,
@@ -37,7 +38,34 @@ type Notice = { kind: 'status' | 'alert'; text: string } | undefined;
 // Same breakpoint as style.css, where the list and detail stack.
 const singleColumn = '(max-width: 760px)';
 
-export function Textbooks() {
+// The textbook, section or exercise the address names (a search result, #786).
+type Target = {
+  key: string;
+  bookId: number;
+  sectionId?: number | undefined;
+  exerciseId?: number | undefined;
+};
+
+export function TextbooksPage() {
+  const { params, key } = useSearchTarget();
+  const bookId = idParam(params, 'book');
+  return (
+    <Textbooks
+      target={
+        bookId === undefined
+          ? undefined
+          : {
+              key,
+              bookId,
+              sectionId: idParam(params, 'section'),
+              exerciseId: idParam(params, 'exercise'),
+            }
+      }
+    />
+  );
+}
+
+export function Textbooks({ target }: { target?: Target | undefined }) {
   const [form, setForm] = useState<TextbookForm>(emptyTextbookForm);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   // The unsaved new textbook, restored after an edit is saved or cancelled.
@@ -90,6 +118,28 @@ export function Textbooks() {
 
   // The detail follows the list, so a textbook deleted elsewhere disappears on the next reload.
   const selected = books?.find((book) => book.id === selectedId);
+
+  // What a search result asked to see, until another textbook is picked. Showing it asks first when that would drop text
+  // typed in the exercises, like picking a textbook does.
+  const [found, setFound] = useState<Target>();
+  useArrival(target, (next) => {
+    const drops = next.bookId !== selectedId || next.sectionId !== undefined;
+    ask(drops && exerciseUnsaved, () => {
+      setSelectedId(next.bookId);
+      setConfirmingDelete(false);
+      setFound(next);
+    });
+  });
+  const shownTarget = found && found.bookId === selected?.id ? found : undefined;
+  const section =
+    shownTarget?.sectionId === undefined
+      ? undefined
+      : {
+          key: shownTarget.key,
+          sectionId: shownTarget.sectionId,
+          exerciseId: shownTarget.exerciseId,
+        };
+  useReveal(shownTarget && !section ? 'textbook-detail' : undefined, shownTarget?.key);
 
   const change = (field: keyof TextbookForm) => (event: { target: { value: string } }) => {
     setNotice(undefined);
@@ -170,6 +220,7 @@ export function Textbooks() {
   };
 
   const select = (id: number) => {
+    setFound(undefined);
     setSelectedId(id);
     setConfirmingDelete(false);
     // On a phone the detail sits below the list; bring it into view. Side by side on a wider
@@ -410,7 +461,12 @@ export function Textbooks() {
       </div>
       {selected && (
         <section className="card" aria-label={`${selected.title} contents`}>
-          <TextbookContents key={selected.id} textbookId={selected.id} onTree={setContents} />
+          <TextbookContents
+            key={selected.id}
+            textbookId={selected.id}
+            onTree={setContents}
+            target={section?.exerciseId === undefined ? section : undefined}
+          />
         </section>
       )}
       {selected && (
@@ -421,6 +477,7 @@ export function Textbooks() {
             tree={contents?.textbookId === selected.id ? contents.tree : undefined}
             treeFailed={contents?.textbookId === selected.id && contents.failed}
             onDirty={setExerciseUnsaved}
+            target={section}
           />
         </section>
       )}
