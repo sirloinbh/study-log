@@ -3,6 +3,7 @@ import React from 'react';
 import { Streak } from './components/achievement/streak';
 import { LoadingRegion } from './components/load-state/load-state';
 import { apiKey, useApiQuery } from './lib/query';
+import { cn } from './lib/utils';
 import { formatMinutes } from './study-logs-data';
 import { AchievementBadge } from './ui-local/achievement-badge';
 import { CompletionStamp } from './ui-local/completion-stamp';
@@ -41,7 +42,7 @@ export function StudyGoal() {
       ) : (
         <>
           <p className="status m-0">{goal.date}</p>
-          <p className="text-stat m-0 mt-2" data-goal-rate>
+          <p className={cn('text-stat', 'm-0 mt-2')} data-goal-rate>
             {goal.achievementRate}%
           </p>
           <p className="status m-0 mb-2">

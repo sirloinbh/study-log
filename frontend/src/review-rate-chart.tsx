@@ -4,6 +4,7 @@ import { BarChart, ChartBoundary } from './components/chart/chart';
 import { BulletChart } from './components/chart/goal-chart';
 import { LoadingRegion } from './components/load-state/load-state';
 import { apiKey, useApiQuery } from './lib/query';
+import { cn } from './lib/utils';
 import { periodLabels, reviewBars, type ReviewStats, type StatPeriod } from './study-stats';
 
 // The share of scheduled reviews that should be done; the bullet chart marks it as the target.
@@ -37,7 +38,7 @@ export function ReviewRateChart({ period }: { period: StatPeriod }) {
         <p className="status">No reviews were scheduled for {periodLabels[period].toLowerCase()}</p>
       ) : (
         <>
-          <p className="text-stat m-0 mb-2 whitespace-nowrap" data-metric-value>
+          <p className={cn('text-stat', 'm-0 mb-2 whitespace-nowrap')} data-metric-value>
             {stats.completionRate}%
           </p>
           <p className="status">
