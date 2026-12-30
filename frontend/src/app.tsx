@@ -99,7 +99,7 @@ function AppBody() {
                   element={
                     <>
                       {/* React puts it in the head, before the one of index.html (#777). */}
-                      <title>{`${title} - Study Log`}</title>
+                      <title>{`${title} · Study Log`}</title>
                       {ownHeader ? (
                         element(today)
                       ) : (
