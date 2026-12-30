@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
 import { App } from './app';
@@ -45,7 +45,8 @@ test('a word from a saved record shows the record in the search and opens its sc
   expect(option).toHaveTextContent('Textbook · Strang');
   expect(screen.getByRole('group', { name: 'Content' })).toBeInTheDocument();
   fireEvent.click(option);
-  expect(window.location.pathname).toBe('/textbooks');
+  // The result opens once the search dialog has closed (#806).
+  await waitFor(() => expect(window.location.pathname).toBe('/textbooks'));
 });
 
 test('the search marks the query words and remembers the opened search (#702)', async () => {

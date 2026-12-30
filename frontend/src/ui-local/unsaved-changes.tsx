@@ -3,15 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router';
 
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
-import { onSentinel } from './unsaved-sentinel';
+import { dirtyGuards, type Leave, onSentinel } from './unsaved-sentinel';
 
 // Asks before leaving while `dirty`: closing or reloading the tab (the browser's own prompt), following a link inside the
 // app (a dialog) and the browser's Back button (a dialog). The app uses a plain BrowserRouter, which cannot block a
 // navigation, so links are caught on click, and Back is caught by keeping one extra history entry (a sentinel) on top of
 // the page while the form is dirty: Back removes the sentinel and lands on the same page, where the dialog opens.
 //
-// Not caught: a navigation made by code, such as a result picked in the search dialog. That needs a hook in the shared
-// SearchDialog (sirloinbh/design-system#404, #763).
+// A navigation made by code is caught only when it goes through `askToLeave`, as a result picked in the search dialog
+// does (#806).
 export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
   // Inside the app there is always a router; a screen rendered alone (a test, a story) has none and just follows the link.
   return useInRouterContext() ? (
@@ -27,8 +27,8 @@ function RoutedGuard({ dirty }: { dirty: boolean }) {
 }
 
 function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
-  // What the dialog is about: a link to follow, or the Back button that was pressed.
-  const [target, setTarget] = useState<{ to: string } | 'back'>();
+  // What the dialog is about: a link to follow, a navigation that waits, or the Back button that was pressed.
+  const [target, setTarget] = useState<{ to: string } | { leave: Leave } | 'back'>();
   const opener = useRef<HTMLElement | null>(null);
   // Whether the sentinel entry is on top of the history, and whether the page is being left on purpose.
   const sentinel = useRef(false);
@@ -94,10 +94,16 @@ function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
       opener.current = link;
       setTarget({ to });
     };
+    const ask = (leave: Leave) => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setTarget({ leave });
+    };
+    dirtyGuards.add(ask);
     window.addEventListener('popstate', onPop);
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('click', onClick, true);
     return () => {
+      dirtyGuards.delete(ask);
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('click', onClick, true);
@@ -128,6 +134,12 @@ function Guard({ dirty, go }: { dirty: boolean; go: (to: string) => void }) {
       cancelLabel="Stay"
       returnFocusRef={opener}
       onConfirm={() => {
+        if (target && target !== 'back' && 'leave' in target) {
+          // It adds its own entry on top of the sentinel, so the clean-up has nothing to take off.
+          target.leave();
+          setTarget(undefined);
+          return;
+        }
         leaving.current = true;
         // Back: the sentinel is already gone, so one more step goes to the page before. A link replaces the sentinel.
         if (target === 'back') window.history.back();

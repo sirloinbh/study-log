@@ -17,6 +17,7 @@ import { ReviewBadge } from './review-badge';
 import { pages, routes } from './routes';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
+import { askToLeave } from './ui-local/unsaved-sentinel';
 
 // Main menu (LNB) items come from the route table.
 const nav: NavItem[] = routes.map(({ path, title, icon }) => ({ to: path, label: title, icon }));
@@ -81,6 +82,7 @@ function AppBody() {
             searchContent={searchContent}
             searchHighlight
             searchRecentKey="study-log:search"
+            guardNavigation={askToLeave}
             actions={
               <>
                 {/* On the phone the Reviews tab carries the count (#587). */}
