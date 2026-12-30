@@ -9,7 +9,7 @@ Since #480 a study log finishes only the chapters and sections ticked in its che
 ## What changed
 
 - `stats.ts`: `completedChapters` of `/api/stats/textbooks` counts the top-level entries ticked in a done log dated today or earlier, as `/api/stats/finished-contents` does.
-- `schedule-rules.md` section 7: a finished section does not complete its chapter, and a linked entry does not count by itself.
+- `schedule-rules.md` section 7: a finished section does not complete its chapter, and a linked entry does not count by itself. The owner decided this on 2026-12-30 ("No, only when the chapter is ticked"); it replaces the rule of 2026-11-03.
 
 A book that has sections shows its sections on the bar, so the section rule changes no number on screen there. Logs from before #480 keep counting: migration 042 copied their linked entry into the checklist.
 
@@ -17,4 +17,4 @@ A book that has sections shows its sections on the bar, so the section rule chan
 
 `textbook-stats.integration.test.ts`: chapters ticked without a linked entry count, a linked entry without a tick and a finished section do not, and `/api/stats/textbooks` and `finished-contents` agree each time.
 
-Format check and lint of the changed files and the backend typecheck passed locally. The integration test needs PostgreSQL, which was not running on this PC (short of memory), so CI runs it.
+The integration test passes on PostgreSQL 17, and the format check, lint and backend typecheck pass.

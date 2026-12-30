@@ -92,7 +92,7 @@ Detailed rules (#34):
 
 ## 7. Textbook and schedule statistics
 
-Detailed rules (#51). On 2026-11-03 the user decided to keep these criteria as they are. The chapter rule changed with #769.
+Detailed rules (#51). On 2026-11-03 the user decided to keep these criteria as they are. On 2026-12-30 the owner changed the chapter rule: a chapter is finished only when the chapter itself is ticked (#769).
 
 - A chapter is complete if at least one completed study record ticked it in the finished checklist (#480). A finished section does not complete its chapter, and the chapter or section a record is linked to does not count by itself. This is how the dashboard counts too, so both show the same number (#769). As with the other statistics, records dated after today are not counted.
 - An item's original date is its date when the schedule was created and does not change. Automatic pushing and manual moves change only the current date.
