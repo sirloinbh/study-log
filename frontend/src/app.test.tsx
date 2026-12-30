@@ -353,16 +353,40 @@ test('the Study log menu link asks before it drops a changed edit (#763)', async
   expect(window.location.pathname + window.location.search).toBe('/');
 });
 
-test('a page opened from the search during a changed edit stays open (#763)', async () => {
-  await changeAnEdit();
+// Chooses a page in the search dialog.
+async function searchFor(page: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Search this app' }));
   fireEvent.change(await screen.findByRole('combobox', { name: 'Search this app' }), {
-    target: { value: 'Reviews' },
+    target: { value: page },
   });
-  fireEvent.click(await screen.findByRole('option', { name: 'Reviews' }));
+  fireEvent.click(await screen.findByRole('option', { name: page }));
+}
+
+test('staying after a search result keeps the changed edit and the page (#806)', async () => {
+  await changeAnEdit();
+  await searchFor('Reviews');
+  const question = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+  expect(window.location.search).toBe('?edit=7');
+  fireEvent.click(within(question).getByRole('button', { name: 'Stay' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await settled();
+  expect(window.location.pathname + window.location.search).toBe('/?edit=7');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Memo').value).toBe('matrix and vectors');
+  // The form is still guarded.
+  await searchFor('Reviews');
+  expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+});
+
+test('a search result opens after Leave, and the page stays open (#763, #806)', async () => {
+  await changeAnEdit();
+  await searchFor('Reviews');
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Reviews' })).toBeInTheDocument();
   await settled();
   expect(window.location.pathname).toBe('/reviews');
+  // Nothing is unsaved here, so the next result opens at once.
+  await searchFor('Study log');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Study log' })).toBeInTheDocument();
 });
 
 test('the old stats address goes to the dashboard', async () => {
