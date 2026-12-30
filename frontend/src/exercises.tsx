@@ -23,6 +23,7 @@ import { ExerciseTranslation } from './exercise-translation';
 import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { type ApiRequest, useApiMutation } from './lib/query';
+import { useArrival, useReveal } from './search-target';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
 import { useAnswerPanel } from './use-answer-panel';
@@ -49,12 +50,15 @@ export function Exercises({
   tree,
   treeFailed,
   onDirty,
+  target,
 }: {
   textbook: Textbook;
   tree?: ContentNode[] | undefined;
   treeFailed?: boolean;
   /** Told which field of the card holds text that is not saved. */
   onDirty: (field: UnsavedField) => void;
+  /** The section, and the exercise in it, that a search result opened (#786). */
+  target?: { key: string; sectionId: number; exerciseId?: number | undefined } | undefined;
 }) {
   const [chosen, setChosen] = useState<number>();
   const [editor, setEditor] = useState<Editor>();
@@ -153,6 +157,10 @@ export function Exercises({
     // Closed rather than hidden, so coming back loads the answer again instead of an old copy.
     answerPanel.close();
   };
+
+  useArrival(target, ({ sectionId }) => pick(sectionId));
+  const foundId = target?.sectionId === contentId ? target?.exerciseId : undefined;
+  useReveal(exercises && foundId !== undefined ? `exercise-${foundId}` : undefined, target?.key);
 
   const startAdd = () => {
     if (contentId === undefined) return;
@@ -395,7 +403,13 @@ export function Exercises({
             {exercises.map((exercise, index) => {
               const label = exerciseLabel(exercise, index);
               return (
-                <li key={exercise.id} className={open?.id === exercise.id ? 'editing' : ''}>
+                <li
+                  key={exercise.id}
+                  id={`exercise-${exercise.id}`}
+                  tabIndex={-1}
+                  aria-current={foundId === exercise.id ? 'true' : undefined}
+                  className={open?.id === exercise.id || foundId === exercise.id ? 'editing' : ''}
+                >
                   <div className="log-head">
                     <span className="log-date">{label}</span>
                     {exercise.important && <span className="badge important">Important</span>}
