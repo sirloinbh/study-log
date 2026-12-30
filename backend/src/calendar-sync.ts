@@ -8,17 +8,28 @@ import {
 import type { Pool } from 'pg';
 
 import { auditChange } from './audit-log.js';
-import { checkState, decryptToken, encryptToken, makeState, parseKey } from './calendar-crypto.js';
-import { eventIdFor, type Mapped, planSync, type Wanted } from './calendar-sync-plan.js';
+import { logError } from './log-error.js';
+import { catchUp } from './schedules/index.js';
+import { inTransaction } from './sql.js';
+import {
+  checkState,
+  decryptToken,
+  encryptToken,
+  makeState,
+  parseKey,
+} from './standard/calendar-crypto.js';
+import {
+  eventIdFor,
+  type Mapped as MappedOf,
+  planSync,
+  type Wanted as WantedOf,
+} from './standard/calendar-sync-plan.js';
 import {
   type CalendarEvent,
   type GoogleCalendarClient,
   type GoogleConfig,
   GoogleError,
-} from './google-calendar.js';
-import { logError } from './log-error.js';
-import { catchUp } from './schedules/index.js';
-import { inTransaction } from './sql.js';
+} from './standard/google-calendar.js';
 import { HttpError } from './standard/http.js';
 import { currentUserId, runAsUser } from './user-scope.js';
 
@@ -27,6 +38,11 @@ import { currentUserId, runAsUser } from './user-scope.js';
 // review, each sync compares what the app holds now with the events it made before and fixes the
 // difference, so a missed trigger is repaired by the next one.
 export const calendarName = 'Study log';
+
+// What becomes an event. The names are part of the event ids and are saved in calendar_events, so they never change.
+type Source = 'schedule_item' | 'review' | 'exercise_review';
+type Wanted = WantedOf<Source>;
+type Mapped = MappedOf<Source>;
 
 export type CalendarSettings = {
   config: GoogleConfig | undefined;

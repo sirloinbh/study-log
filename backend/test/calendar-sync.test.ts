@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 
+import { calendarName, createEvent, eachOf, settingsFromEnv } from '../src/calendar-sync.js';
 import {
   checkState,
   decryptToken,
   encryptToken,
   makeState,
   parseKey,
-} from '../src/calendar-crypto.js';
-import { createEvent, eachOf, settingsFromEnv } from '../src/calendar-sync.js';
-import { eventIdFor, planSync } from '../src/calendar-sync-plan.js';
-import { googleCalendarClient, GoogleError } from '../src/google-calendar.js';
+} from '../src/standard/calendar-crypto.js';
+import { eventIdFor, planSync } from '../src/standard/calendar-sync-plan.js';
+import { googleCalendarClient, GoogleError } from '../src/standard/google-calendar.js';
 
 const key = randomBytes(32);
 const config = { clientId: 'id', clientSecret: 'secret', redirectUri: 'https://x.test/cb' };
@@ -117,7 +117,7 @@ test('the plan creates new items, moves changed ones and removes the ones that a
 type Call = { url: string; method: string; body: string | null; auth: string | null };
 function stub(answer: (call: Call) => Response) {
   const calls: Call[] = [];
-  const client = googleCalendarClient((async (url: string, init: RequestInit) => {
+  const fetchStub = (async (url: string, init: RequestInit) => {
     const call = {
       url,
       method: init.method ?? 'GET',
@@ -126,8 +126,8 @@ function stub(answer: (call: Call) => Response) {
     };
     calls.push(call);
     return answer(call);
-  }) as unknown as typeof fetch);
-  return { client, calls };
+  }) as unknown as typeof fetch;
+  return { client: googleCalendarClient({ calendarName, fetch: fetchStub }), calls };
 }
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -178,7 +178,10 @@ test('updating or deleting an event that is gone in Google is not a failure', as
   assert.equal(await client.updateEvent('A', 'c', 'e', event), false);
   await client.deleteEvent('A', 'c', 'e');
   assert.equal(await client.eventExists('A', 'c', 'e'), false);
-  await assert.rejects(client.insertEvent('A', 'c', 'e', event), { kind: 'missing' });
+  await assert.rejects(client.insertEvent('A', 'c', 'e', event), {
+    kind: 'missing',
+    message: 'The Study log calendar was not found in Google. Disconnect and connect again',
+  });
 });
 
 const item = {
@@ -199,6 +202,18 @@ test('an event id is the same on every try and differs per calendar, item and ge
     eventIdFor('c', item, 1),
   ];
   assert.equal(new Set([id, ...others]).size, 5);
+});
+
+// Ids made before the managed files (project-standards#1723). Events with these ids are in the calendar already.
+test('the event ids are the ones already in the calendar', () => {
+  assert.equal(
+    eventIdFor('c', item, 0),
+    'ee9adc564377f6de916b3892d5f013d05948fbfeac3cd4b215c5646a698673ee',
+  );
+  assert.equal(
+    eventIdFor('calendar-1', { source: 'exercise_review', sourceId: 12 }, 1),
+    'aed6238c9e241f6a641baa56c2e62fb79b960430f4d3bab9118557611322eb07',
+  );
 });
 
 test('409 on an insert updates the event that is there, or takes the next id when it was deleted', async () => {
@@ -233,9 +248,9 @@ test('a refused refresh token asks to connect again, without showing any token',
 });
 
 test('an unreachable Google and a server error are told plainly', async () => {
-  const down = googleCalendarClient((async () => {
+  const down = stub(() => {
     throw new Error('ECONNRESET secret-detail');
-  }) as unknown as typeof fetch);
+  }).client;
   await assert.rejects(down.accessToken(config, 'R'), (error: Error) => {
     assert.match(error.message, /Could not reach Google/);
     assert.ok(!error.message.includes('secret-detail'));

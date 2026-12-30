@@ -4,12 +4,12 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
+import { operations } from '../src/openapi.js';
 import {
   type CalendarEvent,
   type GoogleCalendarClient,
   GoogleError,
-} from '../src/google-calendar.js';
-import { operations } from '../src/openapi.js';
+} from '../src/standard/google-calendar.js';
 import { isolatedPool, withApi } from './helpers.js';
 import { expectResponse } from './standard/response.js';
 
