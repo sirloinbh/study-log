@@ -6,7 +6,7 @@ import { z } from 'zod/v4';
 import { calendarQuery } from './calendar.js';
 import {
   calendarSyncConnectResponse,
-  calendarSyncResultResponse,
+  calendarSyncStartedResponse,
   calendarSyncStatusResponse,
 } from './calendar-sync-responses.js';
 import {
@@ -117,7 +117,7 @@ import {
   studyLogListResponse,
   studyLogResponse,
 } from './study-log-responses.js';
-import { studyLogInput, studyLogListQuery } from './study-logs.js';
+import { studyLogInput, studyLogListQuery, studyLogUpdateInput } from './study-logs.js';
 import {
   contentBulkInput,
   contentCreateInput,
@@ -190,10 +190,11 @@ export const operations: Record<string, Operation> = {
     status: [201, 400, 409],
   },
   'PUT /api/study-logs/:id': {
-    summary: 'Replace a study log; the same cross-field rules as adding apply',
-    body: ['StudyLog', studyLogInput],
+    summary:
+      'Replace a study log; the same cross-field rules as adding apply. With the version the log was read with, a log changed since then answers 409 and stays as it is',
+    body: ['StudyLogUpdate', studyLogUpdateInput],
     response: ['StudyLogResult', studyLogResponse],
-    status: [200, 400, 404],
+    status: [200, 400, 404, 409],
   },
   'DELETE /api/study-logs/:id': { summary: 'Delete a study log', status: [204, 400, 404] },
 
@@ -265,9 +266,10 @@ export const operations: Record<string, Operation> = {
     status: [302, 503],
   },
   'POST /api/calendar-sync/sync': {
-    summary: 'Sync schedule items and review due dates to the Study log calendar now',
-    response: ['CalendarSyncResult', calendarSyncResultResponse],
-    status: [200, 409, 503],
+    summary:
+      'Start a sync of schedule items and review due dates to the Study log calendar; GET /status tells when it ends',
+    response: ['CalendarSyncStarted', calendarSyncStartedResponse],
+    status: [202, 409, 503],
   },
   'DELETE /api/calendar-sync': {
     summary: 'Disconnect Google Calendar and revoke the access (the calendar stays in Google)',
@@ -670,8 +672,9 @@ export const operations: Record<string, Operation> = {
   'POST /api/textbooks/:textbookId/contents/:contentId/exercises/bulk': {
     summary: 'Save reviewed problems with their answers into a chapter, all or nothing',
     body: ['ExerciseBulk', exerciseBulkInput],
+    headers: { 'Idempotency-Key': idempotencyKey },
     response: ['ExerciseList', exerciseListResponse],
-    status: [201, 400, 404, 413],
+    status: [201, 400, 404, 409, 413],
   },
   'PUT /api/textbooks/:textbookId/contents/:contentId/exercises/answers': {
     summary: 'Save answers matched to exercises of a chapter, all or nothing',
@@ -715,8 +718,9 @@ export const operations: Record<string, Operation> = {
     summary:
       'Record an attempt: correct or wrong, whether a hint was used, on a date (default today)',
     body: ['ExerciseAttempt', attemptInput],
+    headers: { 'Idempotency-Key': idempotencyKey },
     response: ['ExerciseAttemptSaved', exerciseAttemptOne],
-    status: [201, 400, 404],
+    status: [201, 400, 404, 409],
   },
   'POST /api/exercise-attempts/:id/feedback': {
     summary:

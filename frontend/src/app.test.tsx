@@ -88,6 +88,18 @@ test('each page has its own address and is marked in the main menu', async () =>
   }
 });
 
+test('each page sets its own document title (#777)', async () => {
+  server({ body: { today: '2026-10-26' } });
+  render(<App />);
+  await waitFor(() => expect(document.title).toBe('Study log · Study Log'));
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  // Level draws its own header.
+  for (const label of ['History', 'Glossary', 'Level', 'Settings']) {
+    fireEvent.click(within(menu).getByRole('link', { name: label }));
+    await waitFor(() => expect(document.title).toBe(`${label} · Study Log`));
+  }
+});
+
 // #535: the page container rule in style.css gives cards a 960px width, a 20px gap and 16px headings.
 // Algorithms, Settings and the Week and 12 weeks views were outside it, so their cards touched.
 const pageContainer =
@@ -231,7 +243,7 @@ test('Edit on the History page opens the Study log form with that log, and savin
   expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
   // The Study log page has no recent list: the form is not on this page.
   expect(screen.queryByLabelText('Memo')).toBeNull();
-  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Edit log/ }))[0]!);
   expect(await screen.findByRole('heading', { level: 1, name: 'Study log' })).toBeInTheDocument();
   expect(window.location.search).toBe('?edit=7');
   await waitFor(() =>
@@ -279,7 +291,7 @@ async function changeAnEdit() {
   });
   window.history.replaceState(null, '', '/history');
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: /Edit log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Edit log/ }))[0]!);
   const memo = await screen.findByLabelText<HTMLTextAreaElement>('Memo');
   await waitFor(() => expect(memo.value).toBe('matrix'));
   fireEvent.change(memo, { target: { value: 'matrix and vectors' } });

@@ -44,3 +44,5 @@ Left out on purpose (`notExportedTables`):
 ## Study logs CSV
 
 `/api/export/study-logs.csv` has `chapter_number` and `chapter` (the log's one linked chapter) and `finished_chapters`, every chapter or section the log finished, as `number title` joined with `; ` in textbook order (#602).
+
+`/api/export/exercises.md` lists the chapters of a textbook in textbook order too (#784).

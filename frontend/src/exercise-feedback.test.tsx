@@ -18,7 +18,15 @@ const saved = {
 
 function open(items = [saved]) {
   const onSaved = vi.fn();
-  render(<ExerciseFeedback attemptId={7} label="1.1" items={items} onSaved={onSaved} />);
+  render(
+    <ExerciseFeedback
+      attemptId={7}
+      label="1.1"
+      items={items}
+      onSaved={onSaved}
+      onDirty={() => {}}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: '1.1 ask Claude' }));
   return onSaved;
 }

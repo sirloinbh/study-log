@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import type { z } from 'zod/v4';
 
 import { inTransaction } from '../sql.js';
+import { currentUserId, runAsUser } from '../user-scope.js';
 import {
   completeItem,
   lastDayAfterMove,
@@ -172,17 +173,22 @@ export async function catchUp(pool: Pool, today: string, scheduleId?: number) {
 // Runs catchUp once per service day, after the response of the first /api request of the day, so
 // no read waits for it or writes (#270, rule section 4). A day's list can therefore be one request
 // behind. If it fails, the day is not marked and the next request tries again.
+// Each user has their own day and run (#756): with row-level security a run moves only the days of the user it runs as.
 export function dailyCatchUp(pool: Pool, today: () => string): RequestHandler {
-  let doneOn: string | undefined;
-  let running = false;
+  const doneOn = new Map<string, string>();
+  const running = new Set<string>();
   return (_req, res, next) => {
     const day = today();
-    if (doneOn !== day && !running) {
-      running = true;
+    // The user is taken now: when the response closes, the request's context may be gone.
+    const userId = currentUserId();
+    const who = userId ?? '';
+    if (doneOn.get(who) !== day && !running.has(who)) {
+      running.add(who);
+      const run = () => catchUp(pool, day);
       res.once('close', () => {
-        catchUp(pool, day)
+        (userId === undefined ? run() : runAsUser(userId, run))
           .then(() => {
-            doneOn = day;
+            doneOn.set(who, day);
           })
           .catch((error: unknown) => {
             console.error(
@@ -195,7 +201,7 @@ export function dailyCatchUp(pool: Pool, today: () => string): RequestHandler {
             );
           })
           .finally(() => {
-            running = false;
+            running.delete(who);
           });
       });
     }

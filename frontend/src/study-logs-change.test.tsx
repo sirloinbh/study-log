@@ -46,7 +46,7 @@ test('saving a log reports a change, since it can make a review due', async () =
   server();
   const { client } = render(<StudyLogScreen today={today} />);
   const refreshes = dueReviewRefreshes(client);
-  await screen.findByRole('button', { name: /Delete log/ });
+  await screen.findAllByRole('button', { name: /Delete log/ });
   submit();
   await waitFor(() => expect(refreshes()).toBe(1));
 });
@@ -55,7 +55,7 @@ test('a failed save reports too: the server may have changed anyway', async () =
   server(500);
   const { client } = render(<StudyLogScreen today={today} />);
   const refreshes = dueReviewRefreshes(client);
-  await screen.findByRole('button', { name: /Delete log/ });
+  await screen.findAllByRole('button', { name: /Delete log/ });
   submit();
   await waitFor(() => expect(refreshes()).toBe(1));
 });
@@ -67,7 +67,7 @@ test.each([
   server(200, status);
   const { client } = render(<StudyLogScreen today={today} />);
   const refreshes = dueReviewRefreshes(client);
-  fireEvent.click(await screen.findByRole('button', { name: /Delete log/ }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Delete log/ }))[0]!);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(refreshes()).toBe(1));
 });

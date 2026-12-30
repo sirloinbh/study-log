@@ -10,10 +10,12 @@ import { ContentsPasteForm } from './contents-paste-form';
 import { ContentsTree } from './contents-tree';
 import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
-import { apiKey, type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
+import { type ApiRequest, useApiMutation, useApiQuery } from './lib/query';
 import { readPdfToc } from './pdf-import';
 import { pdfSizeLimit } from './pdf-toc';
+import { useReveal } from './search-target';
 import { contentLabel, type ContentNode } from './textbook';
+import { contentsKey, contentsPath } from './textbook-keys';
 import { parseToc, tocLimits, tocProblems } from './toc';
 import { useActionBusy } from './use-action-busy';
 
@@ -38,8 +40,11 @@ type Editor = {
 export function TextbookContents({
   textbookId,
   onTree,
+  target,
 }: {
   textbookId: number;
+  /** The section a search result opened (#786). */
+  target?: { key: string; sectionId: number } | undefined;
   onTree?: (shown: {
     textbookId: number;
     tree?: ContentNode[] | undefined;
@@ -75,13 +80,14 @@ export function TextbookContents({
   // reload another card asks for by invalidating the key. Reloads after a change made here happen inside that change (see
   // `run`). The tree on screen stays until the new one arrives, and a failed reload is shown next to it.
   const client = useQueryClient();
-  const contentsPath = `/api/textbooks/${textbookId}/contents`;
-  const contentsKey = apiKey(contentsPath);
-  const query = useApiQuery<{ contents: ContentNode[] }>(contentsKey, contentsPath);
+  const treePath = contentsPath(textbookId);
+  const treeKey = contentsKey(textbookId);
+  const query = useApiQuery<{ contents: ContentNode[] }>(treeKey, treePath);
   const { refetch } = query;
   const write = useApiMutation<unknown, ApiRequest>((request) => request);
 
   const tree = query.data?.contents;
+  useReveal(tree && target ? `content-${target.sectionId}` : undefined, target?.key);
   const error = query.error?.message;
   const open = editor?.textbookId === textbookId ? editor : undefined;
   const deletingId = deleting?.textbookId === textbookId ? deleting.id : undefined;
@@ -161,13 +167,13 @@ export function TextbookContents({
         const body = { number: open.number, title: open.title };
         if (open.id === undefined)
           await write.mutateAsync({
-            path: contentsPath,
+            path: treePath,
             method: 'POST',
             body: { ...body, parentId: open.parentId },
           });
         else
           await write.mutateAsync({
-            path: `${contentsPath}/${open.id}`,
+            path: `${treePath}/${open.id}`,
             method: 'PUT',
             body,
           });
@@ -225,11 +231,11 @@ export function TextbookContents({
     void run(
       async () => {
         const data = (await write.mutateAsync({
-          path: `${contentsPath}/bulk`,
+          path: `${treePath}/bulk`,
           method: 'POST',
           body: { entries: pasted.map(({ level, number, title }) => ({ level, number, title })) },
         })) as { contents: ContentNode[] };
-        client.setQueryData(contentsKey, data);
+        client.setQueryData(treeKey, data);
         say('status', `Added ${pasted.length} contents entries`);
         setPaste(undefined);
         return true;
@@ -243,7 +249,7 @@ export function TextbookContents({
     run(
       async () => {
         try {
-          await write.mutateAsync({ path: `${contentsPath}/${node.id}`, method: 'DELETE' });
+          await write.mutateAsync({ path: `${treePath}/${node.id}`, method: 'DELETE' });
         } catch (failure) {
           // Already gone elsewhere: like a delete. Otherwise (e.g. study logs still point at it)
           // the entry stays with its delete button.
@@ -274,11 +280,11 @@ export function TextbookContents({
       ids[index] = neighbour;
       ids[index + step] = moved;
       const data = (await write.mutateAsync({
-        path: `${contentsPath}/order`,
+        path: `${treePath}/order`,
         method: 'PUT',
         body: { parentId, ids },
       })) as { contents: ContentNode[] };
-      client.setQueryData(contentsKey, data);
+      client.setQueryData(treeKey, data);
       setNotice(undefined);
       return true;
     });
@@ -362,6 +368,7 @@ export function TextbookContents({
           nodes={tree}
           parentId={null}
           openId={open?.id}
+          foundId={target?.sectionId}
           deletingId={deletingId}
           busy={busy}
           onMove={(siblings, index, step, parentId) => void move(siblings, index, step, parentId)}

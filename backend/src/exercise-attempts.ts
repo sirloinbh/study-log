@@ -7,6 +7,7 @@ import { calendarDate } from './dates.js';
 import { feedbackColumns } from './exercise-feedback-routes.js';
 import { syncExerciseReview } from './exercise-reviews.js';
 import { holdExercise } from './exercises/queries.js';
+import { fingerprintOf, oncePerKey, requestKeyOf } from './request-keys.js';
 import { inTransaction } from './sql.js';
 import { HttpError, parseId } from './standard/http.js';
 import { missingOrInvalid } from './validation.js';
@@ -64,21 +65,26 @@ export function exerciseAttemptRoutes(pool: Pool, today: () => string) {
     const id = parseId((req.params as Record<string, string>)['id'], 'exercise');
     const input = attemptInput.parse(req.body);
     const date = input.date ?? today();
+    const key = requestKeyOf(req);
     try {
-      const attempt = await inTransaction(pool, async (client) => {
-        if (!(await holdExercise(client, id))) throw new HttpError(404, notFound.error);
-        const { rows } = await client.query(
-          `INSERT INTO exercise_attempts (exercise_id, attempt_date, result, hint_used, note)
-           VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}`,
-          [id, date, input.result, input.hintUsed, input.note],
-        );
-        await auditChange(req, res, client, 'create', 'exercise_attempt', rows[0].id, {
-          exerciseId: id,
-          result: input.result,
-        });
-        await syncExerciseReview(client, id);
-        return rows[0];
-      });
+      // A retry with the same Idempotency-Key gets the first answer: no second attempt, no second review step (#770).
+      // The fingerprint holds what was sent, so a retry after midnight without a date is still the same request.
+      const attempt = await inTransaction(pool, (client) =>
+        oncePerKey(client, key, fingerprintOf(req, { id, input }), async () => {
+          if (!(await holdExercise(client, id))) throw new HttpError(404, notFound.error);
+          const { rows } = await client.query(
+            `INSERT INTO exercise_attempts (exercise_id, attempt_date, result, hint_used, note)
+             VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}`,
+            [id, date, input.result, input.hintUsed, input.note],
+          );
+          await auditChange(req, res, client, 'create', 'exercise_attempt', rows[0].id, {
+            exerciseId: id,
+            result: input.result,
+          });
+          await syncExerciseReview(client, id);
+          return rows[0];
+        }),
+      );
       res.status(201).json({ attempt });
     } catch (error) {
       // The exercise does not exist.

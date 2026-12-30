@@ -13,6 +13,8 @@ import { type RequestError, requestJson } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { apiKey, useApiMutation } from './lib/query';
 import { useRefreshDueReviews } from './review-keys';
+import { useSearchTarget } from './search-target';
+import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
 import { useActionBusy } from './use-action-busy';
 
 // `drawer` is the problem whose drawer the change was made in; its message shows there while it is open (#766).
@@ -20,7 +22,19 @@ type Notice = { kind: 'status' | 'alert'; text: string; drawer?: string | undefi
 
 // The coding problem log (#368): the problems as tables by difficulty with the status set from the
 // row (#555), add a problem with its first attempt, and the imports.
-export function CodingProblems({ today }: { today: string }) {
+export function CodingProblemsPage({ today }: { today: string }) {
+  // The table reads `?q=` itself. The key tells it to come into view when a search result brought it (#786).
+  const { params, key } = useSearchTarget();
+  return <CodingProblems today={today} searchKey={params.get('q') ? key : undefined} />;
+}
+
+export function CodingProblems({
+  today,
+  searchKey,
+}: {
+  today: string;
+  searchKey?: string | undefined;
+}) {
   const client = useQueryClient();
   // A study log made from an attempt can make a review due.
   const refreshDue = useRefreshDueReviews();
@@ -28,6 +42,9 @@ export function CodingProblems({ today }: { today: string }) {
   // The problem whose drawer is on the page.
   const [drawer, setDrawer] = useState<string>();
   const inDrawer = notice?.drawer !== undefined && notice.drawer === drawer;
+  // Unsaved text in the Add a problem form and in the drawer. One guard asks for both (#810).
+  const [formDirty, setFormDirty] = useState(false);
+  const [drawerDirty, setDrawerDirty] = useState(false);
   const { busy, action, run } = useActionBusy();
 
   const send = useApiMutation<
@@ -132,6 +149,7 @@ export function CodingProblems({ today }: { today: string }) {
           spinning={action === 'add-problem'}
           onSubmit={addProblem}
           onLookup={lookup}
+          onDirty={setFormDirty}
         />
       </section>
 
@@ -164,13 +182,16 @@ export function CodingProblems({ today }: { today: string }) {
       </section>
 
       <CodingProblemTable
+        searchKey={searchKey}
         today={today}
         busy={busy}
         action={action}
         change={change}
         notice={inDrawer ? noticeOf(notice) : undefined}
         onDrawer={setDrawer}
+        onDirty={setDrawerDirty}
       />
+      <UnsavedChangesGuard dirty={formDirty || drawerDirty} />
     </div>
   );
 }

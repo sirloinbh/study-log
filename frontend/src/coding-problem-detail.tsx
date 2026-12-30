@@ -1,12 +1,22 @@
 import { useState } from 'react';
 
-import { type Attempt, attemptBody, draftOf, emptyAttempt, resultLabels } from './coding';
+import {
+  type Attempt,
+  attemptBody,
+  type AttemptDraft,
+  draftOf,
+  emptyAttempt,
+  resultLabels,
+  sameAttempt,
+} from './coding';
 import { AttemptFields } from './coding-attempt-fields';
 import { BusyButton } from './components/busy-button/busy-button';
 import { LoadingRegion } from './components/load-state/load-state';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { useDiscardQuestion } from './discard-question';
 import { apiKey, useApiQuery } from './lib/query';
+import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 // What the screen lets the detail do: run one change at a time and show its message.
 export type Change = (
@@ -15,27 +25,56 @@ export type Change = (
   done: string,
 ) => Promise<boolean>;
 
-// The attempts of one problem, with an add form, an editor and delete for each.
+const addNotes = 'coding-add-notes';
+const editNotes = 'coding-edit-notes';
+
+// The attempts of one problem, with an add form, an editor and delete for each. A draft counts as unsaved once it
+// differs from the form as it was opened (#808).
 export function CodingProblemDetail({
   problem,
   today,
   busy,
   action,
   change,
+  onDirty,
 }: {
   problem: { id: number; title: string };
   today: string;
   busy: boolean;
   action: string | undefined;
   change: Change;
+  /** Told which attempt form holds text that is not saved. */
+  onDirty: (field: UnsavedField) => void;
 }) {
   const detail = useApiQuery<{ attempts: Attempt[] }>(
     apiKey('/api/coding', 'problem', problem.id),
     `/api/coding/problems/${problem.id}`,
     { staleTime: 0 },
   );
-  const [adding, setAdding] = useState(() => emptyAttempt(today));
-  const [editing, setEditing] = useState<{ id: number; draft: ReturnType<typeof draftOf> }>();
+  const [blank, setBlank] = useState(() => emptyAttempt(today));
+  const [adding, setAdding] = useState(blank);
+  const [editing, setEditing] = useState<{
+    id: number;
+    draft: AttemptDraft;
+    baseline: AttemptDraft;
+  }>();
+  const attempts = detail.data?.attempts;
+  // An attempt deleted elsewhere takes its editor off the page, so nothing is left to keep.
+  const editDirty =
+    editing !== undefined &&
+    !sameAttempt(editing.draft, editing.baseline) &&
+    (attempts?.some((attempt) => attempt.id === editing.id) ?? false);
+  const addDirty = !sameAttempt(adding, blank);
+  useReportDirty<UnsavedField>(editDirty ? editNotes : addDirty && addNotes, onDirty);
+  const { ask, question } = useDiscardQuestion(
+    editNotes,
+    'The changes to this attempt are not saved yet.',
+  );
+
+  const startEdit = (attempt: Attempt) => {
+    const draft = draftOf(attempt);
+    setEditing({ id: attempt.id, draft, baseline: draft });
+  };
 
   const add = async (event: { preventDefault(): void }) => {
     event.preventDefault();
@@ -48,7 +87,10 @@ export function CodingProblemDetail({
       },
       'Attempt added',
     );
-    if (saved) setAdding(emptyAttempt(today));
+    if (!saved) return;
+    const next = emptyAttempt(today);
+    setBlank(next);
+    setAdding(next);
   };
 
   const save = async (event: { preventDefault(): void }) => {
@@ -68,19 +110,22 @@ export function CodingProblemDetail({
 
   return (
     <div className="coding-detail" aria-label={`Attempts for ${problem.title}`}>
-      {detail.error ? (
+      {question}
+      {detail.error && (
         <p role="alert" className="error">
           Could not load the attempts: {detail.error.message}
         </p>
-      ) : detail.data === undefined ? (
-        <LoadingRegion label="Loading the attempts" />
+      )}
+      {attempts === undefined ? (
+        !detail.error && <LoadingRegion label="Loading the attempts" />
       ) : (
         <ul className="log-list">
-          {detail.data.attempts.map((attempt) =>
+          {attempts.map((attempt) =>
             editing?.id === attempt.id ? (
               <li key={attempt.id} className="editing">
                 <form className="log-form coding-form" onSubmit={(event) => void save(event)}>
                   <AttemptFields
+                    notesId={editNotes}
                     draft={editing.draft}
                     busy={busy}
                     onChange={(patch) =>
@@ -98,7 +143,13 @@ export function CodingProblemDetail({
                       type="button"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => setEditing(undefined)}
+                      onClick={() =>
+                        ask(
+                          editDirty,
+                          () => setEditing(undefined),
+                          `coding-attempt-edit-${attempt.id}`,
+                        )
+                      }
                     >
                       Cancel
                     </Button>
@@ -118,8 +169,9 @@ export function CodingProblemDetail({
                     type="button"
                     variant="outline"
                     disabled={busy}
+                    id={`coding-attempt-edit-${attempt.id}`}
                     aria-label={`${attempt.date} attempt edit`}
-                    onClick={() => setEditing({ id: attempt.id, draft: draftOf(attempt) })}
+                    onClick={() => ask(editDirty, () => startEdit(attempt), editNotes)}
                   >
                     Edit
                   </Button>
@@ -156,6 +208,7 @@ export function CodingProblemDetail({
         aria-label="Add an attempt"
       >
         <AttemptFields
+          notesId={addNotes}
           draft={adding}
           busy={busy}
           onChange={(patch) => setAdding((current) => ({ ...current, ...patch }))}

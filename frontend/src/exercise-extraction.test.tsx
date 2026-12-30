@@ -38,6 +38,7 @@ function open() {
       disabled={false}
       onSaved={onSaved}
       onClose={() => {}}
+      onDirty={() => {}}
     />,
   );
   return onSaved;
@@ -163,14 +164,40 @@ test('problem numbers match ignoring spaces, case and a trailing dot, and only w
   expect(matchExercise('4', [exercise(6, '4'), exercise(7, '4')])).toBeUndefined();
 });
 
-test('reading the file as something else clears the review', async () => {
-  fakeServer([{ number: '1', body: 'One', answer: null }]);
+// #808: a review is dropped only after a question.
+test.each([
+  [
+    'reading the file as something else',
+    () => screen.getByLabelText('Answers only, for problems already in this section'),
+  ],
+  ['Discard', () => screen.getByRole('button', { name: 'Discard' })],
+  ['Read file', () => screen.getByRole('button', { name: 'Read file' })],
+])('%s asks before it clears the review', async (_, control) => {
+  const items = [{ number: '1', body: 'One', answer: null }];
+  const sent = fakeServer(items);
   open();
   pick();
   fireEvent.click(screen.getByRole('button', { name: 'Read file' }));
   await screen.findByRole('button', { name: 'Save 1 problem' });
-  fireEvent.click(screen.getByLabelText('Answers only, for problems already in this section'));
-  expect(screen.queryByRole('button', { name: /^Save \d/ })).toBeNull();
+  // A second reading finds nothing.
+  items.length = 0;
+  fireEvent.change(screen.getByLabelText('Problem text'), { target: { value: 'typed' } });
+  const answerWith = async (name: string) => {
+    const dialog = await screen.findByRole('dialog', { name: 'Discard your changes?' });
+    fireEvent.click(within(dialog).getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+
+  fireEvent.click(control());
+  await answerWith('Keep editing');
+  expect(screen.getByLabelText('Problem text')).toHaveValue('typed');
+  expect(screen.getByLabelText('Problem text')).toHaveFocus();
+  expect(screen.getByLabelText('Problems (with answers when they are shown)')).toBeChecked();
+  expect(sent).toHaveLength(1);
+
+  fireEvent.click(control());
+  await answerWith('Discard');
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Save \d/ })).toBeNull());
   expect(screen.queryByText('Found 1. Check them before saving')).toBeNull();
 });
 
@@ -183,4 +210,32 @@ test('a save over 2 MB is stopped before it is sent', async () => {
   expect(getAlert()).toHaveTextContent('This is too much to save at once');
   expect(sent).toHaveLength(1);
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+test('saving the problems again after a lost answer sends the same key (#770)', async () => {
+  let lost = true;
+  fakeApi((request) =>
+    request.form
+      ? { body: { items: [{ number: '1', body: 'Add.', answer: null }], model: 'm' } }
+      : lost
+        ? { fail: 'network' }
+        : { status: 201, body: {} },
+  );
+  const onSaved = open();
+  pick();
+  fireEvent.click(screen.getByRole('button', { name: 'Read file' }));
+  const save = await screen.findByRole('button', { name: 'Save 1 problem' });
+  fireEvent.click(save);
+  expect(await screen.findByText(/Could not save/)).toBeInTheDocument();
+  lost = false;
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Saved 1 problem'));
+  const keys = vi
+    .mocked(fetch)
+    .mock.calls.filter(([path]) => String(path).endsWith('/bulk'))
+    .map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
 });

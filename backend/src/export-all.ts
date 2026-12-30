@@ -103,8 +103,15 @@ async function write(res: Response, chunk: string) {
 }
 
 // Streams the file. All tables are read in one read-only repeatable-read transaction, so the file
-// is one consistent snapshot, and each table is read through a cursor in batches.
-export async function streamExport(pool: Pool, res: Response, now: Date, owner = true) {
+// is one consistent snapshot, and each table is read through a cursor in batches. `day` is the service date in the file
+// name: the date of `now` in UTC is still yesterday until 09:00 in Seoul (#758).
+export async function streamExport(
+  pool: Pool,
+  res: Response,
+  now: Date,
+  day: string,
+  owner = true,
+) {
   const client = await pool.connect();
   let closed = false;
   res.on('close', () => {
@@ -114,7 +121,7 @@ export async function streamExport(pool: Pool, res: Response, now: Date, owner =
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     res.status(200).set({
       'content-type': 'application/json; charset=utf-8',
-      'content-disposition': `attachment; filename="study-log-all-${now.toISOString().slice(0, 10)}.json"`,
+      'content-disposition': `attachment; filename="study-log-all-${day}.json"`,
       'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     });

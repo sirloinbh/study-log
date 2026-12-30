@@ -97,13 +97,17 @@ function AppBody() {
                   key={path}
                   path={path}
                   element={
-                    ownHeader ? (
-                      element(today)
-                    ) : (
-                      <Page title={title} health={health} today={today}>
-                        {element}
-                      </Page>
-                    )
+                    <>
+                      {/* React puts it in the head, before the one of index.html (#777). */}
+                      <title>{`${title} · Study Log`}</title>
+                      {ownHeader ? (
+                        element(today)
+                      ) : (
+                        <Page title={title} health={health} today={today}>
+                          {element}
+                        </Page>
+                      )}
+                    </>
                   }
                 />
               ))}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 
 import { BusyButton } from './components/busy-button/busy-button';
 import { Button } from './components/ui/button';
@@ -11,6 +11,7 @@ import { TimeInput } from './picker-fields';
 import {
   crossesMidnight,
   formatMinutes,
+  plannedConflicts,
   previewMinutes,
   serviceClock,
   statusLabels,
@@ -56,6 +57,9 @@ export function StudyLogFormView({
   onCancel: () => void;
 }) {
   const minutes = previewMinutes(form.startTime, form.endTime);
+  const conflicts = plannedConflicts(form);
+  // The preview follows the typing when there is time, so a long memo does not slow the keys down (#776).
+  const previewed = useDeferredValue(form.memo);
   const [finding, setFinding] = useState(false);
   const section = form.textbookId !== null && form.contentId !== null;
   // The select values '' and the numbers or words after it become null, a number or a boolean.
@@ -249,15 +253,19 @@ export function StudyLogFormView({
           )}
         </div>
       )}
-      {form.memo.trim() && (
+      {previewed.trim() && (
         <section className="memo-preview wide" aria-label="Memo preview">
           <h3>Preview</h3>
-          <Memo text={form.memo} />
+          <Memo text={previewed} />
         </section>
       )}
       <p className="duration wide" aria-live="polite">
         Study time <strong>{minutes === undefined ? '—' : formatMinutes(minutes)}</strong>
         {crossesMidnight(form.startTime, form.endTime) ? ' (ends the next day)' : ''}
+      </p>
+      <p className="wide text-body-sm" role="status">
+        {conflicts.length > 0 &&
+          `Planned logs do not count toward the goal, the statistics or reviews, but this one has ${conflicts.join(', ')}. Change Status to Done if the session took place.`}
       </p>
       <StickyActionBar className="wide">
         <BusyButton busy={action === 'save'} type="submit" disabled={busy}>

@@ -6,12 +6,15 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
+import { useCreateKey } from './create-key';
+import { useDiscardQuestion } from './discard-question';
 import { type Exercise, exerciseLabel, exerciseLimits, matchExercise } from './exercise';
 import { FileField } from './file-field';
 import { type RequestError, requestForm } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { type ApiRequest, useApiMutation } from './lib/query';
 import { useActionBusy } from './use-action-busy';
+import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 type Kind = 'problems' | 'answers';
 // What the API read from the file (#30). `body` is empty for an answers-only file.
@@ -25,6 +28,8 @@ type Review = { kind: 'problems'; rows: ProblemRow[] } | { kind: 'answers'; rows
 
 // Same bound as uploads (#28); the server checks it too.
 const maxBytes = 20 * 1024 * 1024;
+// The first text field of a review, where Keep editing goes back to.
+const reviewField = 'extraction-text';
 // The most the API takes in one save (app.ts).
 const maxSaveBytes = 2 * 1024 * 1024;
 
@@ -37,12 +42,15 @@ export function ExerciseExtraction({
   disabled,
   onSaved,
   onClose,
+  onDirty,
 }: {
   url: string;
   exercises: Exercise[];
   disabled: boolean;
   onSaved: (message: string) => void;
   onClose: () => void;
+  /** Told whether there is a review that is not saved. */
+  onDirty: (field: UnsavedField) => void;
 }) {
   const [kind, setKind] = useState<Kind>('problems');
   const [file, setFile] = useState<File>();
@@ -51,14 +59,26 @@ export function ExerciseExtraction({
   const { busy: working, action, run } = useActionBusy();
   // Saving is a plain JSON write; the screen above reloads its list after onSaved.
   const saveRows = useApiMutation<unknown, ApiRequest>((request) => request);
+  const createKey = useCreateKey();
   const busy = disabled || working;
+  // Everything read is unsaved, not only what was edited: reading it again is another paid request (#808).
+  const unsaved = review !== undefined && review.rows.length > 0 && reviewField;
+  useReportDirty<UnsavedField>(unsaved, onDirty);
+  const { ask, question } = useDiscardQuestion(
+    reviewField,
+    'What was read from the file is not saved yet.',
+  );
 
-  const read = async (event: { preventDefault(): void }) => {
+  const submit = (event: { preventDefault(): void }) => {
     event.preventDefault();
     if (!file) return setNotice({ kind: 'alert', text: 'Choose a PDF or photo first' });
     if (file.size > maxBytes)
       return setNotice({ kind: 'alert', text: 'The file must be at most 20 MB' });
-    await run('read', async () => {
+    ask(unsaved, () => void read(file));
+  };
+
+  const read = (file: File) =>
+    run('read', async () => {
       setReview(undefined);
       setNotice({ kind: 'status', text: 'Reading the file… this can take a minute' });
       try {
@@ -104,7 +124,6 @@ export function ExerciseExtraction({
         });
       }
     });
-  };
 
   // A review belongs to what the file was read as; reading it as something else starts over.
   const changeKind = (next: Kind) => {
@@ -181,9 +200,15 @@ export function ExerciseExtraction({
           path: review.kind === 'problems' ? `${url}/bulk` : `${url}/answers`,
           method: review.kind === 'problems' ? 'POST' : 'PUT',
           body,
+          // A retry of an add whose answer was lost must not store the problems twice (#770).
+          ...(review.kind === 'problems'
+            ? { headers: createKey.headerFor(JSON.stringify(body)) }
+            : {}),
         });
+        createKey.settle();
         saved = `Saved ${kept.length} ${review.kind === 'problems' ? 'problem' : 'answer'}${kept.length === 1 ? '' : 's'}`;
       } catch (failure) {
+        createKey.settle(failure);
         setNotice({ kind: 'alert', text: `Could not save: ${(failure as RequestError).message}` });
       }
     });
@@ -192,7 +217,8 @@ export function ExerciseExtraction({
 
   return (
     <section className="exercise-extraction" aria-label="Read problems from a file">
-      <form className="log-form" onSubmit={(event) => void read(event)}>
+      {question}
+      <form className="log-form" onSubmit={submit}>
         <p className="wide content-form-heading">Read problems from a file</p>
         <p className="wide hint">
           Claude reads the file. Each reading is a paid request and can take up to a minute. Nothing
@@ -214,7 +240,7 @@ export function ExerciseExtraction({
               name="extraction-kind"
               disabled={busy}
               checked={kind === 'problems'}
-              onChange={() => changeKind('problems')}
+              onChange={() => ask(unsaved, () => changeKind('problems'))}
             />
             Problems (with answers when they are shown)
           </label>
@@ -224,7 +250,7 @@ export function ExerciseExtraction({
               name="extraction-kind"
               disabled={busy}
               checked={kind === 'answers'}
-              onChange={() => changeKind('answers')}
+              onChange={() => ask(unsaved, () => changeKind('answers'))}
             />
             Answers only, for problems already in this section
           </label>
@@ -272,6 +298,7 @@ export function ExerciseExtraction({
                         <label className="wide">
                           Problem text
                           <textarea
+                            id={index === 0 ? reviewField : undefined}
                             rows={5}
                             value={row.body}
                             onChange={(event) => editProblem(row.key, { body: event.target.value })}
@@ -318,6 +345,7 @@ export function ExerciseExtraction({
                         <label className="wide">
                           Answer
                           <textarea
+                            id={index === 0 ? reviewField : undefined}
                             rows={3}
                             value={row.answer}
                             onChange={(event) =>
@@ -351,10 +379,16 @@ export function ExerciseExtraction({
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => {
-                setReview(undefined);
-                setNotice(undefined);
-              }}
+              onClick={() =>
+                ask(
+                  unsaved,
+                  () => {
+                    setReview(undefined);
+                    setNotice(undefined);
+                  },
+                  'exercise-read',
+                )
+              }
             >
               Discard
             </Button>

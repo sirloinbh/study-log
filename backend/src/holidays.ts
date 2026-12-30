@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
 import { isCalendarDate } from './dates.js';
+import { logError } from './log-error.js';
 import { inTransaction } from './sql.js';
 
 // Public holidays for schedules (#33, docs/decisions/schedule-rules.md section 3). The loader takes a
@@ -152,18 +153,15 @@ export async function loadHolidays(
       if (failure) throw new HolidayError(unreadable);
       throw new HolidayError(`No holiday data for ${year}, so the schedule cannot be made`);
     } else {
-      console.error(
-        JSON.stringify({
-          event: 'holiday_refresh_failed',
-          year,
-          message:
-            failure instanceof HolidayError
-              ? failure.message
-              : failure
-                ? 'unexpected failure'
-                : 'no holidays returned',
-        }),
-      );
+      logError('holiday_refresh_failed', {
+        year,
+        message:
+          failure instanceof HolidayError
+            ? failure.message
+            : failure
+              ? 'unexpected failure'
+              : 'no holidays returned',
+      });
     }
   }
   const dates = await pool.query<{ date: string }>(

@@ -25,13 +25,14 @@ import { Notice } from './components/ui/notice';
 import { apiKey, useApiQuery } from './lib/query';
 import type { NoticeValue } from './lib/use-notice';
 import { cn } from './lib/utils';
+import { useReveal } from './search-target';
 import { SortableHead } from './ui-local/data-table';
 import { formatSort, parseSort, sortRows } from './ui-local/data-table-sort';
 import { DetailDrawer } from './ui-local/drawer';
 import { FilterChip, FilterChipGroup } from './ui-local/filter-chip';
 import { NoFilterResults } from './ui-local/no-filter-results';
 import { setQueryParams, useQueryParam } from './ui-local/search-filters';
-import { UnsavedChangesGuard } from './ui-local/unsaved-changes';
+import { type UnsavedField, useReportDirty } from './use-report-dirty';
 
 const rowKey = (row: Pick<TableRow, 'site' | 'problemKey'>) => `${row.site}:${row.problemKey}`;
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
@@ -90,8 +91,12 @@ export function CodingProblemTable({
   change,
   notice,
   onDrawer,
+  onDirty,
+  searchKey,
 }: {
   today: string;
+  /** The navigation that brought the search in the address, when it was a search result (#786). */
+  searchKey?: string | undefined;
   busy: boolean;
   action: string | undefined;
   /** `from` is the problem whose drawer the change is made in. */
@@ -100,6 +105,8 @@ export function CodingProblemTable({
   notice: NoticeValue | undefined;
   /** Told which problem's drawer is on the page. */
   onDrawer: (key: string | undefined) => void;
+  /** Told whether the open drawer holds text that is not saved. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const table = useApiQuery<{ problems: TableRow[]; notes?: TopicNote[] }>(
     apiKey('/api/coding', 'table'),
@@ -117,6 +124,7 @@ export function CodingProblemTable({
   const sort = parseSort(sortValue, sortFields);
 
   const all = table.data?.problems;
+  useReveal(all && searchKey ? 'coding-results' : undefined, searchKey);
   const stages = useMemo(() => unique((all ?? []).map((row) => row.stage)), [all]);
   const topics = useMemo(() => unique((all ?? []).map((row) => row.topic)), [all]);
   const filters: Filters = { stage, topic, status, tier, query: search.trim().toLowerCase() };
@@ -148,7 +156,9 @@ export function CodingProblemTable({
   // Text typed in the drawer that is not saved. Closing the drawer or opening another problem asks first.
   const [dirtyMemo, setDirtyMemo] = useState(false);
   const [dirtyCode, setDirtyCode] = useState(false);
-  const dirty = dirtyMemo || dirtyCode;
+  const [unsavedAttempt, setUnsavedAttempt] = useState<UnsavedField>(false);
+  const dirty = dirtyMemo || dirtyCode || unsavedAttempt !== false;
+  useReportDirty(dirty, onDirty);
   const [leaving, setLeaving] = useState<{ to: string | undefined }>();
   const drawerBody = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -159,7 +169,9 @@ export function CodingProblemTable({
     returnFocus.current =
       focused instanceof HTMLElement && drawerBody.current?.contains(focused)
         ? focused
-        : (drawerBody.current?.querySelector('textarea') ?? null);
+        : dirtyMemo || dirtyCode || unsavedAttempt === false
+          ? (drawerBody.current?.querySelector('textarea') ?? null)
+          : document.getElementById(unsavedAttempt);
     setLeaving({ to });
   };
 
@@ -299,8 +311,13 @@ export function CodingProblemTable({
       ) : groups.length === 0 ? (
         <NoFilterResults title="No problem matches" onClear={clearFilters} />
       ) : (
-        groups.map(({ group, rows }) => (
-          <div key={group} className="coding-tier">
+        groups.map(({ group, rows }, index) => (
+          <div
+            key={group}
+            id={index === 0 ? 'coding-results' : undefined}
+            tabIndex={-1}
+            className="coding-tier"
+          >
             <h3>
               {group} <span className="status">({rows.length})</span>
             </h3>
@@ -390,6 +407,7 @@ export function CodingProblemTable({
                   busy={busy}
                   action={action}
                   change={changeInDrawer}
+                  onDirty={setUnsavedAttempt}
                 />
                 <ConfirmDialog
                   title="Delete this problem?"
@@ -427,7 +445,6 @@ export function CodingProblemTable({
             returnFocusRef={returnFocus}
             onConfirm={() => setOpen(leaving?.to)}
           />
-          <UnsavedChangesGuard dirty={dirty} />
         </DetailDrawer>
       )}
     </section>

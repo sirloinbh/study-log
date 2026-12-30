@@ -69,6 +69,11 @@ export type LevelView = {
 export const LEVEL_PATH = '/api/level';
 export const LEVELS = Array.from({ length: LAST_LEVEL + 1 }, (_, n) => n);
 
+/** The level a day belongs to, from Lv0 to the current level: a day before Lv0 counts as Lv0. */
+export function levelOn(view: LevelView, date: string) {
+  return view.ladder.find((row) => row.level <= view.currentLevel && row.start <= date && date < row.end)?.level ?? (date < (view.ladder[0]?.start ?? '') ? 0 : view.currentLevel);
+}
+
 /** "145 kg", "4.5 km", "12"; a missing value is null. */
 export function formatValue(value: number | null | undefined, unit: string) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
@@ -126,6 +131,12 @@ export function draftTargets(metric: Pick<LevelMetric, 'kind' | 'curve' | 'direc
   } catch {
     return null;
   }
+}
+
+/** A metric as fixing the plan would use it: a curve without a baseline starts from its latest Lv0 result. */
+export function plannedMetric(view: LevelView, metric: LevelMetric): LevelMetric {
+  if (metric.kind !== 'curve' || metric.curve === 'table' || metric.baseline !== null) return metric;
+  return { ...metric, baseline: latestResult(view, metric.id, 0)?.value ?? null };
 }
 
 /** The address of a linked level: the other app's Level menu, at the level's anchor. */

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Exercise } from './exercise';
 import type { RequestError } from './lib/api';
 import { apiKey, useApiQuery } from './lib/query';
+import { contentsKey } from './textbook-keys';
 
 // The API's answer for a chapter that does not exist (or belongs to another textbook).
 const contentMissing = 'Contents entry not found';
@@ -35,7 +36,7 @@ export function useExerciseData({
     if (failure.status !== 404 || failure.message !== contentMissing) return;
     setLost(id);
     // The contents tree is out of date: the contents card reads it again (#74).
-    void client.invalidateQueries({ queryKey: apiKey(`/api/textbooks/${textbookId}/contents`) });
+    void client.invalidateQueries({ queryKey: contentsKey(textbookId) });
   };
 
   // Always stale, so picking a chapter reads it again as it did before the query layer.

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
+import { StudyHistory } from './study-history';
 import { studyLogSearchPath } from './study-logs-data';
 import { type Api, fakeApi } from './test/fake-api';
 import { render } from './test/render';
@@ -152,7 +153,8 @@ test('deleting a log on the History page searches the shown results again', asyn
   fillIn('Search term', '고유');
   search();
   await waitFor(() => expect(results()).toHaveLength(2));
-  fireEvent.click(screen.getByRole('button', { name: /Delete log: 2026-10-20/ }));
+  const recent = within(document.getElementById('study-log-list')!.closest('section')!);
+  fireEvent.click(recent.getByRole('button', { name: /Delete log: 2026-10-20/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(results()).toHaveLength(1));
   expect(searchesOf(api)).toHaveLength(2);
@@ -178,8 +180,7 @@ test('matching words are wrapped in <mark> in the memo and the textbook, and the
   await open(stored);
   fillIn('Search term', '고유');
   search();
-  expect(await within(card()).findByText('Found 2')).toBeInTheDocument();
-  expect(card().querySelector('[role="status"]')).toHaveTextContent('Found 2');
+  expect(await within(card()).findByText('Found 2')).toHaveAttribute('role', 'status');
   const marks = Array.from(card().querySelectorAll('.search-results mark')).map(
     (m) => m.textContent,
   );
@@ -262,4 +263,51 @@ test('the conditions are kept in the address and searched again when it is opene
   expect(within(card()).getByLabelText('Search term')).toHaveValue('고유');
   expect(searchesOf(api)).toEqual(['/api/study-logs?q=%EA%B3%A0%EC%9C%A0&textbookId=1&limit=100']);
   reset();
+});
+
+test('a found log can be edited and deleted from the results (#774)', async () => {
+  const api = server(stored);
+  const edited: number[] = [];
+  render(<StudyHistory today="2026-10-22" onEdit={(id) => edited.push(id)} />);
+  fillIn('Search term', '행렬');
+  search();
+  await waitFor(() => expect(results()).toHaveLength(1));
+  fireEvent.click(within(card()).getByRole('button', { name: /Edit log: 2026-09-01/ }));
+  expect(edited).toEqual([3]);
+
+  // Cancel goes back to the button of this list, although the log is in the recent list too.
+  const remove = within(card()).getByRole('button', { name: /Delete log: 2026-09-01/ });
+  fireEvent.click(remove);
+  const dialogs = await screen.findAllByRole('dialog');
+  expect(dialogs).toHaveLength(1);
+  fireEvent.click(within(dialogs[0]!).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(remove).toHaveFocus());
+
+  fireEvent.click(remove);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(results()).toHaveLength(0));
+  expect(api.sent.map((r) => `${r.method} ${r.path}`)).toEqual(['DELETE /api/study-logs/3']);
+  expect(within(card()).getByText('Deleted')).toHaveAttribute('role', 'status');
+  await waitFor(() =>
+    expect(within(card()).getByRole('heading', { name: 'Study log search' })).toHaveFocus(),
+  );
+});
+
+test('Load more adds to the recent logs and stops at the end of them (#774)', async () => {
+  const all = Array.from({ length: 35 }, (_, i) => log(i + 1, '2026-10-20', `Memo ${i + 1}`));
+  const api = fakeApi(({ path }) => {
+    if (path === '/api/textbooks') return { body: { textbooks: [] } };
+    if (path.startsWith('/api/study-logs/calendar'))
+      return { body: { month: '2026-10', days: [] } };
+    const limit = path.match(/limit=(\d+)/);
+    return { body: { studyLogs: limit ? all.slice(0, Number(limit[1])) : [] } };
+  });
+  render(<StudyHistory today="2026-10-22" onEdit={() => {}} />);
+  const rows = () => document.querySelectorAll('.log-list > li').length;
+  await waitFor(() => expect(rows()).toBe(20));
+  fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+  expect(rows()).toBe(20);
+  await waitFor(() => expect(rows()).toBe(35));
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  expect(api.requests.some((r) => r.path === '/api/study-logs?limit=40')).toBe(true);
 });

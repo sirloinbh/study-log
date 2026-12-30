@@ -99,6 +99,62 @@ test(
           assert.equal((await send(path, { ...exercise, number: '2' }, 2)).status, 409);
         });
 
+        await t.test('an attempt at an exercise, with one review step (#770)', async () => {
+          const { rows } = await pool.query<{ id: number }>(
+            `SELECT e.id FROM exercises e JOIN textbooks t ON t.id = e.textbook_id
+             WHERE t.title = '[통합테스트 멱등성]'`,
+          );
+          const id = rows[0]!.id;
+          const path = `/api/exercises/${id}/attempts`;
+          const step = async () =>
+            (await pool.query('SELECT step FROM exercise_reviews WHERE exercise_id = $1', [id]))
+              .rows[0]?.step;
+          assert.equal((await send(path, { result: 'wrong', date: '8039-02-01' })).status, 201);
+          assert.equal(await step(), 1);
+          const clean = { result: 'correct', date: '8039-02-02' };
+          const first = await send(path, clean, 7);
+          const again = await send(path, clean, 7);
+          assert.equal(first.status, 201);
+          assert.equal(again.status, 201);
+          assert.deepEqual(again.data, first.data);
+          assert.equal(await step(), 2, 'one attempt moves the review one step');
+          assert.equal(
+            await count(`SELECT count(*) FROM exercise_attempts WHERE exercise_id = ${id}`),
+            2,
+          );
+          assert.equal((await send(path, { ...clean, hintUsed: true }, 7)).status, 409);
+        });
+
+        await t.test('the problems read from a file (#770)', async () => {
+          const { rows } = await pool.query<{ id: number; bookId: number }>(
+            `SELECT c.id, c.textbook_id AS "bookId" FROM textbook_contents c
+             JOIN textbooks t ON t.id = c.textbook_id WHERE t.title = '[통합테스트 멱등성]'`,
+          );
+          const { id, bookId } = rows[0]!;
+          const path = `/api/textbooks/${bookId}/contents/${id}/exercises/bulk`;
+          const read = {
+            exercises: [
+              { number: '8', body: 'a' },
+              { number: '9', body: 'b' },
+            ],
+          };
+          const total = () => count(`SELECT count(*) FROM exercises WHERE content_id = ${id}`);
+          const before = await total();
+          const first = await send(path, read, 8);
+          const again = await send(path, read, 8);
+          assert.equal(first.status, 201, JSON.stringify(first.data));
+          assert.equal(again.status, 201);
+          assert.deepEqual(again.data, first.data);
+          assert.equal(await total(), before + 2);
+          // A refusal is not kept, so the same key can be sent again.
+          const missing = `/api/textbooks/${bookId}/contents/999999999/exercises/bulk`;
+          assert.equal((await send(missing, read, 9)).status, 404);
+          assert.equal(
+            await count(`SELECT count(*) FROM request_keys WHERE key = '${keyOf(9)}'`),
+            0,
+          );
+        });
+
         await t.test('a coding problem, even though its repeat would be a duplicate', async () => {
           const problem = { site: 'baekjoon', problemKey: '9582', title: 'Retry me' };
           const first = await send('/api/coding/problems', problem, 3);

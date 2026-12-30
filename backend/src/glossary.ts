@@ -114,7 +114,14 @@ export const glossaryListQuery = z
       .int('The limit is invalid')
       .min(1, 'The limit must be at least 1')
       .max(500, 'The limit must be at most 500')
-      .default(200),
+      .default(50),
+    offset: z.coerce
+      .number({ error: 'The offset is invalid' })
+      .int('The offset is invalid')
+      .min(0, 'The offset must be 0 or more')
+      .max(1_000_000, 'The offset must be at most 1000000')
+      .default(0)
+      .describe('How many matches to skip, for the next page'),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to, {
     path: ['to'],
@@ -210,12 +217,21 @@ export function glossaryRoutes(pool: Pool, today: () => string) {
     if (query.from) where.push(`e.entry_date >= ${ph(query.from)}`);
     if (query.to) where.push(`e.entry_date <= ${ph(query.to)}`);
     const condition = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const filterValues = [...values];
     const { rows } = await pool.query(
       `SELECT ${columns}, count(*) OVER ()::int AS total FROM ${from} ${condition}
-       ORDER BY ${orderBy[query.sort]} LIMIT ${ph(query.limit)}`,
+       ORDER BY ${orderBy[query.sort]} LIMIT ${ph(query.limit)} OFFSET ${ph(query.offset)}`,
       values,
     );
-    const total = (rows[0] as { total?: number } | undefined)?.total ?? 0;
+    let total = (rows[0] as { total?: number } | undefined)?.total ?? 0;
+    // A page past the end has no row to carry the count.
+    if (rows.length === 0 && query.offset > 0) {
+      const counted = await pool.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM ${from} ${condition}`,
+        filterValues,
+      );
+      total = counted.rows[0]?.total ?? 0;
+    }
     res.json({ entries: rows.map(({ total: _total, ...entry }) => entry), total });
   });
 

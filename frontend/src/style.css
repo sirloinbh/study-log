@@ -511,8 +511,8 @@
   @apply flex items-center justify-between gap-3 px-0 py-1;
 }
 
-/* Algorithm problem tables (#555): one table per tier. At phone width a row is a card of two lines
-   (number and title; tier, status, link, attempts) so the page never scrolls sideways. */
+/* Algorithm problem tables (#555): one table per tier. At phone width a row is a card of three lines
+   (number and title; tier, link, attempts; the status marks and the day) so the page never scrolls sideways (#787). */
 .coding-tier {
   @apply mb-5 last:mb-0;
 }
@@ -542,7 +542,8 @@
   @apply flex flex-col gap-1.5;
 }
 .coding-table thead th {
-  @apply sticky top-0 z-10 bg-card;
+  /* Below the app header, which is sticky too (#778). */
+  @apply sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 bg-card;
 }
 .data-table-sort {
   @apply h-auto min-h-0 px-0 py-0 font-medium text-muted-foreground;
@@ -565,11 +566,11 @@
     @apply sr-only;
   }
   .coding-table tr:not(.coding-open) {
-    @apply grid grid-cols-[auto_auto_auto_auto_1fr] items-center gap-x-3 gap-y-1 border-b border-border py-2;
+    @apply grid grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 gap-y-1 border-b border-border py-2;
     grid-template-areas:
-      'no title title title title'
-      'tier status link attempts .'
-      'solved solved solved solved solved';
+      'no title title title'
+      'tier link attempts attempts'
+      'status status status solved';
   }
   .coding-table tr.coding-open,
   .coding-table tr.coding-open td {
@@ -685,7 +686,8 @@
   @apply grid gap-3;
 }
 .grouped-list-head {
-  @apply sticky top-0 z-10 m-0 flex items-center gap-2 bg-card py-2 text-body font-semibold;
+  /* Below the app header, which is sticky too (#778). */
+  @apply sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 m-0 flex items-center gap-2 bg-card py-2 text-body font-semibold;
 }
 .swipe-action {
   touch-action: pan-y;
@@ -712,7 +714,8 @@
   }
 }
 .undo-toast {
-  @apply fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-border bg-popover px-4 py-3 text-popover-foreground shadow-lg;
+  /* On the phone above the bottom tab bar (3.5rem plus the safe area, see bottom-tab-bar.tsx) (#778). */
+  @apply fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-border bg-popover px-4 py-3 text-popover-foreground shadow-lg md:bottom-4;
 }
 /* Search: marked matches and recent searches (#593). */
 mark {

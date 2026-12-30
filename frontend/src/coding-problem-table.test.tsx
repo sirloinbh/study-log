@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { type TableRow, tierGroupOf } from './coding';
@@ -384,6 +385,7 @@ describe('problem memo', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Problem 1 edit memo' }));
     fireEvent.change(screen.getByLabelText('Memo (Markdown)'), { target: { value: 'new' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(await screen.findByText('old')).toBeTruthy();
     expect(api.sent).toEqual([]);
   });
@@ -637,6 +639,172 @@ describe('drafts in the drawer', () => {
     escape();
     await answerWith('Discard');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test.each([
+    ['memo', typeMemo, 'Memo (Markdown)', 'saved memo'],
+    ['code', typeCode, 'Code', 'old'],
+  ] as const)('Cancel on a changed %s asks first', async (name, type, label, saved) => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await type('typed');
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    await answerWith('Keep editing');
+    await waitFor(() => expect(screen.getByLabelText(label)).toHaveFocus());
+    expect(screen.getByLabelText(label)).toHaveValue('typed');
+
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    await answerWith('Discard');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: `Problem 1 edit ${name}` })).toHaveFocus(),
+    );
+    expect(screen.queryByLabelText(label)).toBeNull();
+
+    // Back to the saved text: nothing to lose, so Cancel closes at once.
+    await type('typed');
+    fireEvent.change(screen.getByLabelText(label), { target: { value: saved } });
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
+  // #810: the page has one guard for the Add a problem form and the drawer.
+  const leave = () => screen.findByRole('dialog', { name: 'Leave without saving?' });
+  const typeProblem = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Problem ID'), { target: { value } });
+  const closesAsk = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  test('leaving with a filled Add a problem form asks; an empty one does not', async () => {
+    draftServer();
+    render(
+      <MemoryRouter>
+        <Link to="/other">Elsewhere</Link>
+        <Routes>
+          <Route path="/other" element={<p>Other page</p>} />
+          <Route path="*" element={<CodingProblems today={today} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Problem 1 attempts' });
+    expect(closesAsk()).toBe(false);
+    typeProblem('1000');
+    expect(closesAsk()).toBe(true);
+    typeProblem('');
+    expect(closesAsk()).toBe(false);
+    typeProblem('1000');
+    fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+    fireEvent.click(within(await leave()).getByRole('button', { name: 'Stay' }));
+    expect(screen.getByLabelText('Problem ID')).toHaveValue('1000');
+    fireEvent.click(screen.getByRole('link', { name: 'Elsewhere' }));
+    fireEvent.click(within(await leave()).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('Other page')).toBeInTheDocument();
+  });
+
+  test('Back asks once while the form and the drawer both hold text, and Stay keeps both', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    typeProblem('1000');
+    await typeMemo('typed');
+    window.history.back();
+    const asked = await leave();
+    expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Stay' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull(),
+    );
+    expect(screen.getByLabelText('Memo (Markdown)')).toHaveValue('typed');
+    expect(screen.getByLabelText('Problem ID')).toHaveValue('1000');
+  });
+
+  // #808: the attempt forms. An open edit form comes before the add form on the page.
+  const notes = () => screen.getAllByLabelText('Notes').find((el) => el.closest('[role=dialog]'))!;
+  const typeNotes = (value: string) => fireEvent.change(notes(), { target: { value } });
+  const editAttempt = async (date = '2026-11-20') =>
+    fireEvent.click(await screen.findByRole('button', { name: `${date} attempt edit` }));
+
+  test.each([
+    ['the add form', () => Promise.resolve()],
+    ['the edit form', () => editAttempt()],
+  ])('closing with unsaved attempt text in %s asks first', async (_, start) => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await screen.findByRole('button', { name: '2026-11-20 attempt edit' });
+    await start();
+    typeNotes('typed');
+    // From the drawer's own button, so focus is not in the form when the question opens.
+    const close = drawer().getByRole('button', { name: 'Close' });
+    close.focus();
+    fireEvent.click(close);
+    await answerWith('Keep editing');
+    await waitFor(() => expect(notes()).toHaveFocus());
+    expect(notes()).toHaveValue('typed');
+
+    escape();
+    await answerWith('Discard');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('Cancel and Edit on another attempt ask while an attempt has unsaved text', async () => {
+    const { state } = draftServer();
+    state.attempts = [attempt(22, '2026-11-25'), attempt(21, '2026-11-20')];
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    typeNotes('typed');
+    await editAttempt('2026-11-25');
+    await answerWith('Keep editing');
+    await waitFor(() => expect(notes()).toHaveFocus());
+    expect(notes()).toHaveValue('typed');
+    await editAttempt('2026-11-25');
+    await answerWith('Discard');
+    expect(
+      await screen.findByRole('button', { name: '2026-11-20 attempt edit' }),
+    ).toBeInTheDocument();
+    expect(notes()).toHaveValue('');
+    await waitFor(() => expect(notes()).toHaveFocus());
+
+    typeNotes('typed again');
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    await answerWith('Discard');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '2026-11-25 attempt edit' })).toHaveFocus(),
+    );
+  });
+
+  test('an unchanged or a saved attempt form closes at once', async () => {
+    draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    fireEvent.click(drawer().getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    typeNotes('typed');
+    fireEvent.click(screen.getByRole('button', { name: 'Add attempt' }));
+    expect(await drawer().findByText('Attempt added')).toBeInTheDocument();
+    await waitFor(() => expect(notes()).toHaveValue(''));
+    escape();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('a failed reload keeps the attempt being edited on the page', async () => {
+    const { state } = draftServer();
+    render(<CodingProblems today={today} />);
+    await open();
+    await editAttempt();
+    typeNotes('typed');
+    state.failWrites = true;
+    state.failReads = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Save attempt' }));
+    expect(
+      await drawer().findByText('Could not load the attempts: The server is busy'),
+    ).toBeInTheDocument();
+    expect(notes()).toHaveValue('typed');
   });
 
   test('closing without a change does not ask', async () => {

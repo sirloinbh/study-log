@@ -23,11 +23,12 @@ import { ExerciseTranslation } from './exercise-translation';
 import type { RequestError } from './lib/api';
 import { noticeOf } from './lib/notice-of';
 import { type ApiRequest, useApiMutation } from './lib/query';
+import { useArrival, useReveal } from './search-target';
 import { type ContentNode, contentOptions, type Textbook } from './textbook';
 import { useActionBusy } from './use-action-busy';
 import { useAnswerPanel } from './use-answer-panel';
 import { useExerciseData } from './use-exercise-data';
-import { useReportDirty } from './use-report-dirty';
+import { type UnsavedField, useReportDirty, useUnsavedRows } from './use-report-dirty';
 
 type Notice = { kind: 'status' | 'alert'; text: string; contentId: number } | undefined;
 
@@ -49,22 +50,24 @@ export function Exercises({
   tree,
   treeFailed,
   onDirty,
+  target,
 }: {
   textbook: Textbook;
   tree?: ContentNode[] | undefined;
   treeFailed?: boolean;
-  /** Told whether the form holds text that is not saved. */
-  onDirty: (dirty: boolean) => void;
+  /** Told which field of the card holds text that is not saved. */
+  onDirty: (field: UnsavedField) => void;
+  /** The section, and the exercise in it, that a search result opened (#786). */
+  target?: { key: string; sectionId: number; exerciseId?: number | undefined } | undefined;
 }) {
   const [chosen, setChosen] = useState<number>();
   const [editor, setEditor] = useState<Editor>();
   // Also while another section is picked: the form is hidden then, not gone.
   const dirty = editor !== undefined && isDirty(editor);
-  useReportDirty(dirty, onDirty);
-  const { ask, question } = useDiscardQuestion(
-    'exercise-body',
-    'The problem you are typing is not saved yet.',
-  );
+  const { ask, question } = useDiscardQuestion('exercise-body', 'What you typed is not saved yet.');
+  // The file reading and the attempt solutions that are not saved (#808).
+  const [readingUnsaved, setReadingUnsaved] = useState<UnsavedField>(false);
+  const { unsaved: solutionUnsaved, report: reportSolution } = useUnsavedRows();
   const [deleting, setDeleting] = useState<{ contentId: number; id: number }>();
   // The one exercise whose Korean translation is shown (#31).
   const [translating, setTranslating] = useState<{ contentId: number; id: number }>();
@@ -138,14 +141,26 @@ export function Exercises({
     clearNotice: () => setNotice(undefined),
   });
   const answerShown = answerPanel.shown;
+  // An exercise deleted elsewhere takes its answer form off the page, so nothing is left to keep.
+  const answerUnsaved: UnsavedField =
+    answerPanel.dirty &&
+    (exercises?.some((exercise) => exercise.id === answerShown?.id) ?? false) &&
+    'answer-body';
+  // What another section drops. The problem form is only hidden, so it does not count here.
+  const sectionUnsaved = answerUnsaved || readingUnsaved || solutionUnsaved;
+  useReportDirty<UnsavedField>(dirty ? 'exercise-body' : sectionUnsaved, onDirty);
 
-  const pick = (event: { target: { value: string } }) => {
-    setChosen(Number(event.target.value));
+  const pick = (id: number) => {
+    setChosen(id);
     setNotice(undefined);
     setLost(undefined);
     // Closed rather than hidden, so coming back loads the answer again instead of an old copy.
     answerPanel.close();
   };
+
+  useArrival(target, ({ sectionId }) => pick(sectionId));
+  const foundId = target?.sectionId === contentId ? target?.exerciseId : undefined;
+  useReveal(exercises && foundId !== undefined ? `exercise-${foundId}` : undefined, target?.key);
 
   const startAdd = () => {
     if (contentId === undefined) return;
@@ -285,7 +300,9 @@ export function Exercises({
         disabled={busy || exercises === undefined}
         readingOpen={readingShown}
         onAdd={() => ask(dirty, startAdd, 'exercise-body')}
-        onToggleReading={() => setReading(readingShown ? undefined : contentId)}
+        onToggleReading={() =>
+          ask(readingUnsaved, () => setReading(readingShown ? undefined : contentId))
+        }
       />
       {treeFailed ? (
         <p className="status">Could not load the contents, so a section cannot be chosen</p>
@@ -298,7 +315,14 @@ export function Exercises({
           <div className="log-form exercise-picker">
             <label className="wide">
               Section
-              <NativeSelect disabled={busy} value={contentId} onChange={pick}>
+              <NativeSelect
+                disabled={busy}
+                value={contentId}
+                onChange={(event) => {
+                  const id = Number(event.target.value);
+                  ask(sectionUnsaved, () => pick(id));
+                }}
+              >
                 {options.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
@@ -336,11 +360,18 @@ export function Exercises({
                   return Promise.resolve();
                 });
               }}
-              onClose={() => {
-                setReading(undefined);
-                // The panel and its focused Close button are gone; focus goes back to its button.
-                setWantFocus('exercise-read');
-              }}
+              onClose={() =>
+                ask(
+                  readingUnsaved,
+                  () => {
+                    setReading(undefined);
+                    // The panel and its focused Close button are gone; focus goes back to its button.
+                    setWantFocus('exercise-read');
+                  },
+                  'exercise-read',
+                )
+              }
+              onDirty={setReadingUnsaved}
             />
           )}
         </>
@@ -372,7 +403,13 @@ export function Exercises({
             {exercises.map((exercise, index) => {
               const label = exerciseLabel(exercise, index);
               return (
-                <li key={exercise.id} className={open?.id === exercise.id ? 'editing' : ''}>
+                <li
+                  key={exercise.id}
+                  id={`exercise-${exercise.id}`}
+                  tabIndex={-1}
+                  aria-current={foundId === exercise.id ? 'true' : undefined}
+                  className={open?.id === exercise.id || foundId === exercise.id ? 'editing' : ''}
+                >
                   <div className="log-head">
                     <span className="log-date">{label}</span>
                     {exercise.important && <span className="badge important">Important</span>}
@@ -390,7 +427,7 @@ export function Exercises({
                       onChange={answerPanel.change}
                       onSave={answerPanel.save}
                       onStartEdit={answerPanel.startEdit}
-                      onCancelEdit={answerPanel.cancelEdit}
+                      onCancelEdit={() => ask(answerUnsaved, answerPanel.cancelEdit, 'answer-edit')}
                     />
                   )}
                   <ExerciseActions
@@ -409,7 +446,7 @@ export function Exercises({
                       setWantFocus(`exercise-delete-${exercise.id}`);
                     }}
                     onCopy={() => void copy(exercise, label)}
-                    onToggleAnswer={() => answerPanel.toggle(exercise)}
+                    onToggleAnswer={() => ask(answerUnsaved, () => answerPanel.toggle(exercise))}
                     onToggleTranslation={() =>
                       setTranslating(
                         translationShown === exercise.id
@@ -423,7 +460,12 @@ export function Exercises({
                       setDeleting({ contentId: exercise.contentId, id: exercise.id })
                     }
                   />
-                  <ExerciseAttempts exerciseId={exercise.id} label={label} disabled={busy} />
+                  <ExerciseAttempts
+                    exerciseId={exercise.id}
+                    label={label}
+                    disabled={busy}
+                    onDirty={(field) => reportSolution(exercise.id, field)}
+                  />
                 </li>
               );
             })}

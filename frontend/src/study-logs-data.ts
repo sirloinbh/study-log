@@ -1,3 +1,4 @@
+import { serviceDate } from './date';
 import { contentLabel } from './textbook';
 
 export type StudyStatus = 'planned' | 'in_progress' | 'done' | 'stopped';
@@ -21,6 +22,8 @@ export type StudyLog = {
   understanding: number | null;
   goalAchieved: boolean | null;
   studyType: StudyType;
+  // Changes with every write of the log; a save sends back the one it was opened with (#768).
+  version: string;
 };
 
 export type StudyLogForm = Pick<
@@ -37,6 +40,9 @@ export type StudyLogForm = Pick<
   | 'goalAchieved'
   | 'studyType'
 >;
+
+// The form with whether its status was chosen by hand. Until then the status follows `statusFor` (#772).
+export type StudyLogDraft = StudyLogForm & { statusByHand?: boolean };
 
 // Self-assessed understanding, 1 (low) to 5 (high).
 export const understandingLabels: Record<number, string> = {
@@ -73,7 +79,7 @@ export const statusLabels: Record<StudyStatus, string> = {
 
 export const studyTypeLabels: Record<StudyType, string> = { new: 'New', review: 'Review' };
 
-export const emptyForm = (studyDate: string): StudyLogForm => ({
+export const emptyForm = (studyDate: string): StudyLogDraft => ({
   studyDate,
   startTime: '',
   endTime: '',
@@ -102,6 +108,34 @@ export function previewMinutes(startTime: string, endTime: string) {
 // in tests. Asia/Seoul has no daylight saving time, so a fixed +9 hours is exact.
 export const serviceClock = (now: Date = new Date()): string =>
   new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
+
+// Whether the session is over: its end, on the next day when it crosses midnight, is not after `now` in Asia/Seoul. A
+// form without an end time yet goes by its date.
+export function hasEnded(
+  form: Pick<StudyLogForm, 'studyDate' | 'startTime' | 'endTime'>,
+  now: Date = new Date(),
+) {
+  if (!clock.test(form.endTime)) return form.studyDate <= serviceDate(now);
+  const end = Date.parse(`${form.studyDate}T${form.endTime}:00+09:00`);
+  const day = crossesMidnight(form.startTime, form.endTime) ? 24 * 60 * 60 * 1000 : 0;
+  return end + day <= now.getTime();
+}
+
+// The status of a new log nobody chose one for (#772): Planned while its end is still ahead, else Done.
+export const statusFor = (
+  form: Pick<StudyLogForm, 'studyDate' | 'startTime' | 'endTime'>,
+  now?: Date,
+): StudyStatus => (hasEnded(form, now) ? 'done' : 'planned');
+
+// What in the form says the session took place although its status is Planned, which counts nowhere; empty when nothing.
+export function plannedConflicts(form: StudyLogForm, now?: Date) {
+  if (form.status !== 'planned') return [];
+  return [
+    clock.test(form.endTime) && hasEnded(form, now) ? 'an end time in the past' : '',
+    form.finishedContentIds.length > 0 ? 'finished chapters' : '',
+    form.understanding !== null ? 'an understanding score' : '',
+  ].filter(Boolean);
+}
 
 export const crossesMidnight = (startTime: string, endTime: string) =>
   clock.test(startTime) && clock.test(endTime) && endTime < startTime;

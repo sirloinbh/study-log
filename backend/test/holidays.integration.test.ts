@@ -76,7 +76,9 @@ test('holidays are kept per year and read again as the rules say', { skip: !url 
     const kept = await pool.query('SELECT 1 FROM holidays WHERE holiday_date = $1', ['2190-05-06']);
     assert.equal(kept.rows.length, 1);
     assert.equal(errors.mock.callCount(), 2);
-    assert.match(String(errors.mock.calls[0]!.arguments[0]), /holiday_refresh_failed/);
+    const line = String(errors.mock.calls[0]!.arguments[0]);
+    assert.match(line, /holiday_refresh_failed/);
+    assert.match(line, /"level":"error"/, 'the daily report counts it');
     // An unexpected failure is not reported as an empty answer.
     answer = () => {
       throw new Error('secret in a message');

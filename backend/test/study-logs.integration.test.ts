@@ -36,7 +36,7 @@ test(
       });
       assert.equal(night.status, 201);
       assert.deepEqual(
-        { ...(night.data['studyLog'] as object), id: 0 },
+        { ...(night.data['studyLog'] as object), id: 0, version: '' },
         {
           id: 0,
           studyDate: day,
@@ -54,6 +54,7 @@ test(
           goalAchieved: null,
           studyType: 'new',
           finishedContentIds: [],
+          version: '',
         },
       );
 
@@ -93,6 +94,24 @@ test(
       assert.equal((updated.data['studyLog'] as { durationMinutes: number }).durationMinutes, 120);
       const fetched = await call(`/api/study-logs/${morningLog.id}`);
       assert.equal((fetched.data['studyLog'] as { memo: string }).memo, '복습');
+
+      // #768: a form opened before that save has an older version, so its save is refused.
+      const stale = (version: string) =>
+        call(`/api/study-logs/${morningLog.id}`, {
+          method: 'PUT',
+          body: { studyDate: day, startTime: '09:00', endTime: '10:00', memo: 'old copy', version },
+        });
+      const refused = await stale((morning.data['studyLog'] as { version: string }).version);
+      assert.equal(refused.status, 409);
+      const kept = (await call(`/api/study-logs/${morningLog.id}`)).data['studyLog'];
+      assert.deepEqual(kept, fetched.data['studyLog'], 'a refused save changes nothing');
+      assert.equal((await stale('not a version')).status, 400);
+      const accepted = await stale((kept as { version: string }).version);
+      assert.equal(accepted.status, 200);
+      assert.notEqual(
+        (accepted.data['studyLog'] as { version: string }).version,
+        (kept as { version: string }).version,
+      );
 
       assert.equal(
         (await call(`/api/study-logs/${morningLog.id}`, { method: 'DELETE' })).status,

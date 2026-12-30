@@ -79,8 +79,10 @@ export type GlossaryFilters = {
   sort: GlossarySort;
 };
 
-/** The list path with only the filters that are set. */
-export function listPath(filters: GlossaryFilters) {
+export type GlossaryPage = { entries: GlossaryEntry[]; total: number };
+
+/** The list path with only the filters that are set. The next page starts at `offset`. */
+export function listPath(filters: GlossaryFilters, offset = 0) {
   const params = new URLSearchParams({ kind: filters.kind, sort: filters.sort });
   const q = filters.q.trim();
   if (q) params.set('q', q);
@@ -88,6 +90,7 @@ export function listPath(filters: GlossaryFilters) {
     params.set('textbookId', filters.textbookId);
   if (filters.from) params.set('from', filters.from);
   if (filters.to) params.set('to', filters.to);
+  if (offset > 0) params.set('offset', String(offset));
   return `/api/glossary?${params.toString()}`;
 }
 

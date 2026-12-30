@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { addDays } from './components/period-nav/periods';
 import { serviceDate } from './date';
@@ -315,7 +315,7 @@ test('entering a session previews its duration and saving adds it to the list', 
   fill('Status', 'in_progress');
   fill('Memo', '미적분 3장');
   submit();
-  const saved = await screen.findByText('Saved');
+  const saved = await screen.findByText(/^Saved as/);
   expect(saved).toHaveAttribute('role', 'status');
 
   expect(api.requests[1]).toEqual({
@@ -369,7 +369,7 @@ test('typed text shows the draft indicator, and saving clears it (#588)', async 
   fill('Start', '09:00');
   fill('End', '10:00');
   submit();
-  await screen.findByText('Saved');
+  await screen.findByText(/^Saved as/);
   await waitFor(() => expect(screen.queryByText(/Draft saved on this device/)).toBeNull());
 });
 
@@ -379,6 +379,8 @@ test('an unsaved new entry survives a reload, and saving clears it (#659)', asyn
   fill('Memo', '미적분 3장');
   fill('Start', '09:00');
   fill('End', '10:00');
+  // The page is closed right after the typing (#776).
+  fireEvent(window, new Event('pagehide'));
   expect(window.localStorage.getItem('study-log:draft:study-log-entry')).toContain('미적분 3장');
   // A reload is a fresh render: the entry comes back with a note.
   cleanup();
@@ -387,7 +389,7 @@ test('an unsaved new entry survives a reload, and saving clears it (#659)', asyn
   expect(field('Start').value).toBe('09:00');
   expect(screen.getByText('Restored the entry you did not save')).toBeInTheDocument();
   submit();
-  await screen.findByText('Saved');
+  await screen.findByText(/^Saved as/);
   await waitFor(() =>
     expect(window.localStorage.getItem('study-log:draft:study-log-entry')).toBeNull(),
   );
@@ -532,7 +534,7 @@ test('a failed reload after saving keeps the list already on screen', async () =
   fill('Start', '13:00');
   fill('End', '14:00');
   submit();
-  expect(await screen.findByText('Saved')).toHaveAttribute('role', 'status');
+  expect(await screen.findByText(/^Saved as/)).toHaveAttribute('role', 'status');
   expect(await findAlert()).toHaveTextContent(/Could not load the recent logs/);
   expect(within(item()!).getByText('09:00–10:30')).toBeInTheDocument();
 });
@@ -621,7 +623,7 @@ test('fields are locked while a save is in flight', async () => {
     expect(controls.map((control) => control.disabled)).toEqual(Array(15).fill(true)),
   );
   release();
-  expect(await screen.findByText('Saved')).toHaveAttribute('role', 'status');
+  expect(await screen.findByText(/^Saved as/)).toHaveAttribute('role', 'status');
 });
 
 test('list buttons name the log they act on', async () => {
@@ -848,7 +850,7 @@ test('focus follows the delete flow: confirm, back on cancel, the list after', a
   fireEvent.click(list(/Delete log/));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(focusedId()).toBe('study-log-delete-1'));
+  await waitFor(() => expect(focusedId()).toBe('study-log-delete-recent-1'));
   fireEvent.click(list(/Delete log/));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(focusedId()).toBe('study-log-list'));
@@ -857,7 +859,7 @@ test('focus follows the delete flow: confirm, back on cancel, the list after', a
 
 test('a failed delete puts focus back on the delete button, a 404 on the list', async () => {
   for (const [reject, target] of [
-    [{ status: 500, error: 'Server error' }, 'study-log-delete-1'],
+    [{ status: 500, error: 'Server error' }, 'study-log-delete-recent-1'],
     [{ status: 404, error: 'Study log not found' }, 'study-log-list'],
   ] as const) {
     const api = serve([morning], { reject });
@@ -879,7 +881,7 @@ test('a double submit in the same tick saves the log once', async () => {
     submit();
     submit();
   });
-  expect(await screen.findByText('Saved')).toBeInTheDocument();
+  expect(await screen.findByText(/^Saved as/)).toBeInTheDocument();
   await waitFor(() => expect(items()).toHaveLength(1));
   expect(methods(api, 'POST')).toHaveLength(1);
   expect(api.logs).toHaveLength(1);
@@ -906,4 +908,108 @@ test('the Study log page shows the study streak above the form', async () => {
   render(<StudyLogs today={today} />);
   expect(await screen.findByText('4 days')).toBeInTheDocument();
   expect(screen.getByText(/Best: 7 days/)).toBeInTheDocument();
+});
+
+describe('the status of a new log (#772)', () => {
+  // A Seoul time.
+  const at = (time: string) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${time}+09:00`));
+  };
+  afterEach(() => vi.useRealTimers());
+  const session = (start: string, end: string, date = today) => {
+    fill('Study date', date);
+    fill('Start', start);
+    fill('End', end);
+  };
+  const warning = () => screen.queryByText(/Planned logs do not count/);
+
+  test('a session that is over is saved as Done, and the message says so', async () => {
+    at('2026-10-22T12:00:00');
+    const api = serve();
+    await open(api);
+    session('09:00', '10:00');
+    expect(field('Status').value).toBe('done');
+    submit();
+    expect(await screen.findByText('Saved as Done')).toHaveAttribute('role', 'status');
+    expect(methods(api, 'POST')[0]!.body).toMatchObject({ status: 'done' });
+    expect(methods(api, 'POST')[0]!.body).not.toHaveProperty('statusByHand');
+  });
+
+  test('a later time or date is saved as Planned without a warning', async () => {
+    at('2026-10-22T12:00:00');
+    const api = serve();
+    await open(api);
+    session('09:00', '10:00', '2026-10-23');
+    expect(field('Status').value).toBe('planned');
+    session('13:00', '14:00');
+    expect(field('Status').value).toBe('planned');
+    // Started, and ends after midnight.
+    session('11:00', '01:00');
+    expect(field('Status').value).toBe('planned');
+    expect(warning()).toBeNull();
+    submit();
+    expect(await screen.findByText('Saved as Planned')).toBeInTheDocument();
+    expect(methods(api, 'POST')[0]!.body).toMatchObject({ status: 'planned' });
+  });
+
+  test('a status chosen by hand stays, also after a reload, and Planned on a past session warns', async () => {
+    at('2026-10-22T12:00:00');
+    await open(serve());
+    fill('Status', 'planned');
+    session('09:00', '10:00');
+    expect(field('Status').value).toBe('planned');
+    expect(warning()).toHaveTextContent('an end time in the past');
+    pickLevel(3);
+    expect(warning()).toHaveTextContent('an end time in the past, an understanding score');
+    cleanup();
+    await open(serve());
+    expect(field('Status').value).toBe('planned');
+    fill('Status', 'done');
+    expect(warning()).toBeNull();
+  });
+
+  test('the next new entry follows the rule again', async () => {
+    at('2026-10-22T12:00:00');
+    await open(serve());
+    session('09:00', '10:00');
+    fill('Status', 'stopped');
+    submit();
+    await screen.findByText('Saved as Stopped');
+    session('13:00', '14:00');
+    expect(field('Status').value).toBe('planned');
+  });
+});
+
+describe('the date of a new log when the day changes (#773)', () => {
+  const next = '2026-10-23';
+
+  test('an untouched entry moves to the new day', () => {
+    serve();
+    const view = render(<StudyLogs today={today} />);
+    expect(field('Study date').value).toBe(today);
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe(next);
+  });
+
+  test('a picked date stays', () => {
+    serve();
+    const view = render(<StudyLogs today={today} />);
+    fill('Study date', '2026-10-20');
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe('2026-10-20');
+  });
+
+  test('typed text keeps its day; after the save the next entry is on the new day', async () => {
+    const api = serve();
+    const view = render(<StudyLogs today={today} />);
+    fill('Start', '22:00');
+    fill('End', '23:30');
+    view.rerender(<StudyLogs today={next} />);
+    expect(field('Study date').value).toBe(today);
+    submit();
+    expect(await screen.findByText(`Saved as Done for ${today}`)).toBeInTheDocument();
+    expect(methods(api, 'POST')[0]!.body).toMatchObject({ studyDate: today });
+    expect(field('Study date').value).toBe(next);
+  });
 });

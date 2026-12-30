@@ -1,5 +1,7 @@
 # New web app project: development environment setup, a handover document for AI agents
 
+> **Historical, do not follow.** This is the handover document from `workout-memo` that Study Log was set up from on 2026-10-19. Much of it no longer matches this repository: the versions, the login, the repository layout, the migrations and the deployment. The current documents are [README.md](../README.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [AGENTS.md](../AGENTS.md) and [database/README.md](../database/README.md). It is kept because older records link to it.
+
 This document is the instruction set to hand as it is to the **AI agent that will set up a new web app project** (Claude Code, Codex, and so on). It is based on the development environment actually run and verified in `sirloinbh/workout-memo`. The agent reads this document from start to finish, then proceeds in the order of [11. Bootstrap checklist](#11-bootstrap-checklist).
 
 - Reference date: 2026-10-19 (Asia/Seoul). The version numbers are the values whose behavior was confirmed on that date. When you start a new project, check the official support status again, and record the reason if you change a version.

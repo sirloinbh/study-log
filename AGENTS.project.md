@@ -13,6 +13,7 @@
 
 ## 서비스 규칙
 
+- Sign-in: on the server every `/api` route except the health check requires the shared sign-in (#221). Until the database role is subject to row-level security, only the owner is let in (#577). The local development run has no sign-in.
 - 학습 일정: [docs/decisions/schedule-rules.md](docs/decisions/schedule-rules.md)
 - 복습 주기: [docs/decisions/review-rules.md](docs/decisions/review-rules.md)
 - Text extraction from files: [docs/decisions/extraction-rules.md](docs/decisions/extraction-rules.md)

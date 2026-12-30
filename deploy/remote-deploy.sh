@@ -1,7 +1,6 @@
 #!/bin/bash
 # Managed file. Edit it in sirloinbh/project-standards templates/deploy/deploy/
-# Runs on the Lightsail server from /opt/study-log, started by scripts/deploy.ps1 or
-# by autodeploy.sh.
+# Runs on the Lightsail server from /opt/study-log, started by autodeploy.sh or by hand.
 #   deploy <ref>  build the commit, back up, migrate, start, health check; on failure
 #                 start the previous images again
 #   rollback [tag] start the previously deployed images again, or the images of an earlier commit tag
@@ -88,7 +87,7 @@ compose_wait=${COMPOSE_WAIT_TIMEOUT:-180}
 health() {
   for _ in $(seq 1 10); do
     # Connection resets while containers start are expected; only the final result matters.
-    if curl -fsS "http://127.0.0.1:$web_port/api/health" > /dev/null 2>&1; then return 0; fi
+    if curl -fsS -m 5 "http://127.0.0.1:$web_port/api/health" > /dev/null 2>&1; then return 0; fi
     sleep 2
   done
   return 1
